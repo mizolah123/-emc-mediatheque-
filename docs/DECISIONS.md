@@ -124,3 +124,16 @@ Le premier lancement de PHPUnit s'est exécuté en environnement `dev`, parce qu
 - Paiement des pénalités en ligne, et historique d'encaissement par bibliothécaire.
 - Inventaire par lot (douchette), retrait d'exemplaires abîmés.
 - Recherche plein texte (index FULLTEXT MySQL ou Meilisearch).
+
+## 2026-12-01 (soir) — Robustesse des saisies
+
+Le candidat a trouvé une erreur 400 en testant le site : `/?q=antigone&site=`. Sous Symfony 7, `InputBag::getInt()` rejette une chaîne vide, et le formulaire de recherche envoie `site=` quand « Tous les sites » est choisi. J'ai ensuite passé en revue tous les champs, avec des tests de saisies limites (vides, tableaux `q[]=`, jokers SQL, HTML, 5 000 caractères, montants négatifs). Trois autres défauts sont apparus :
+
+| Défaut | Correction |
+|---|---|
+| Import ISBN : année ou nombre de pages laissés vides → 400 | Lecture tolérante `App\Http\Param` |
+| Guichet : réservation avec un ISBN vide → `findOneBy(['isbn' => null])` réservait un DVD au hasard | ISBN vide refusé (« Édition introuvable ») |
+| Guichet : dégradation « 12,50 » lue 12 DH, « -5 » ignoré en silence | Analyse du montant (virgule acceptée, négatif refusé, plafond de 10 000 DH) |
+| Les 10 formulaires CRUD soumis vides → 500 | Un champ vidé arrive à `null` dans un setter typé non nullable, ce qui lève une `TypeError` avant la validation. Setters tolérants à `null`, contraintes `NotNull` et `Positive` ajoutées. |
+
+**Règle retenue** : un filtre invalide est ignoré, et non signalé (catalogue public). Un champ de formulaire invalide produit un message de validation (HTTP 422), jamais une erreur serveur. Ces cas sont couverts par `CatalogInputTest`, `BackOfficeFormsTest` et `AdminCrudFormsTest`.

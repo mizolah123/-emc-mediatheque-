@@ -106,4 +106,4 @@ Les règles métier (pénalité par jour, plafond, durée de mise de côté, seu
 
 ## Installation testée sur machine propre
 
-Procédure suivie le 1er décembre 2026 : clone dans un dossier vide, **sans volumes Docker existants** (projet Compose et ports différents), puis `docker compose up -d --build`. Résultat : application accessible, données de démo chargées, 60 tests au vert.
+Procédure suivie le 1er décembre 2026 : clone dans un dossier vide, **sans volumes Docker existants** (projet Compose et ports différents), puis `docker compose up -d --build`. Résultat : application accessible, données de démo chargées, tests au vert.
