@@ -39,19 +39,19 @@ class SubscriptionPlan
     public function getId(): ?int { return $this->id; }
 
     public function getName(): string { return $this->name; }
-    public function setName(string $n): static { $this->name = $n; return $this; }
+    public function setName(?string $n): static { $this->name = $n ?? ''; return $this; }
 
     public function getMaxLoans(): int { return $this->maxLoans; }
-    public function setMaxLoans(int $n): static { $this->maxLoans = $n; return $this; }
+    public function setMaxLoans(?int $n): static { $this->maxLoans = $n ?? 0; return $this; }
 
     public function getLoanDurationDays(): int { return $this->loanDurationDays; }
-    public function setLoanDurationDays(int $n): static { $this->loanDurationDays = $n; return $this; }
+    public function setLoanDurationDays(?int $n): static { $this->loanDurationDays = $n ?? 0; return $this; }
 
     public function getMaxRenewals(): int { return $this->maxRenewals; }
-    public function setMaxRenewals(int $n): static { $this->maxRenewals = $n; return $this; }
+    public function setMaxRenewals(?int $n): static { $this->maxRenewals = $n ?? 0; return $this; }
 
     public function getYearlyPriceCents(): int { return $this->yearlyPriceCents; }
-    public function setYearlyPriceCents(int $c): static { $this->yearlyPriceCents = $c; return $this; }
+    public function setYearlyPriceCents(?int $c): static { $this->yearlyPriceCents = $c ?? 0; return $this; }
 
     public function __toString(): string
     {

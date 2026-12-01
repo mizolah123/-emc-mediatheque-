@@ -24,7 +24,7 @@ class Contributor
     public function getId(): ?int { return $this->id; }
 
     public function getName(): string { return $this->name; }
-    public function setName(string $name): static { $this->name = $name; return $this; }
+    public function setName(?string $name): static { $this->name = $name ?? ''; return $this; }
 
     public function getOpenLibraryKey(): ?string { return $this->openLibraryKey; }
     public function setOpenLibraryKey(?string $k): static { $this->openLibraryKey = $k; return $this; }

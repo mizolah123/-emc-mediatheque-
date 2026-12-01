@@ -51,7 +51,7 @@ class Work
     public function getId(): ?int { return $this->id; }
 
     public function getTitle(): string { return $this->title; }
-    public function setTitle(string $title): static { $this->title = $title; return $this; }
+    public function setTitle(?string $title): static { $this->title = $title ?? ''; return $this; }
 
     public function getType(): DocumentType { return $this->type; }
     public function setType(DocumentType $type): static { $this->type = $type; return $this; }

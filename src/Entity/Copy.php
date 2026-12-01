@@ -57,7 +57,7 @@ class Copy
     public function getId(): ?int { return $this->id; }
 
     public function getBarcode(): string { return $this->barcode; }
-    public function setBarcode(string $b): static { $this->barcode = $b; return $this; }
+    public function setBarcode(?string $b): static { $this->barcode = $b ?? ''; return $this; }
 
     public function getEdition(): ?Edition { return $this->edition; }
     public function setEdition(?Edition $e): static { $this->edition = $e; return $this; }
@@ -77,7 +77,8 @@ class Copy
     public function setStatus(CopyStatus $s): static { $this->status = $s; return $this; }
 
     public function getAcquiredAt(): \DateTimeImmutable { return $this->acquiredAt; }
-    public function setAcquiredAt(\DateTimeImmutable $d): static { $this->acquiredAt = $d; return $this; }
+    /** Champ vidé dans le formulaire : on garde la date par défaut (aujourd'hui). */
+    public function setAcquiredAt(?\DateTimeImmutable $d): static { $this->acquiredAt = $d ?? $this->acquiredAt; return $this; }
 
     public function getNote(): ?string { return $this->note; }
     public function setNote(?string $n): static { $this->note = $n; return $this; }

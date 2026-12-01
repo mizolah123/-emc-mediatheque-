@@ -21,6 +21,7 @@ class Edition
 
     #[ORM\ManyToOne(inversedBy: 'editions')]
     #[ORM\JoinColumn(nullable: false, onDelete: 'CASCADE')]
+    #[Assert\NotNull(message: 'Choisissez l\'œuvre dont c\'est une édition.')]
     private ?Work $work = null;
 
     /** ISBN normalisé (sans tirets), ou EAN pour les DVD. */
@@ -98,7 +99,7 @@ class Edition
     public function setCoverUrl(?string $u): static { $this->coverUrl = $u; return $this; }
 
     public function getReplacementPriceCents(): int { return $this->replacementPriceCents; }
-    public function setReplacementPriceCents(int $c): static { $this->replacementPriceCents = $c; return $this; }
+    public function setReplacementPriceCents(?int $c): static { $this->replacementPriceCents = $c ?? 0; return $this; }
 
     /** @return Collection<int, Copy> */
     public function getCopies(): Collection { return $this->copies; }

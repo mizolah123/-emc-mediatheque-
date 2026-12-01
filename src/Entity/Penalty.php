@@ -15,6 +15,7 @@ class Penalty
 
     #[ORM\ManyToOne(inversedBy: 'penalties')]
     #[ORM\JoinColumn(nullable: false)]
+    #[Assert\NotNull(message: 'Choisissez l\'adhérent concerné.')]
     private ?Member $member = null;
 
     #[ORM\ManyToOne]
@@ -25,7 +26,7 @@ class Penalty
     private PenaltyReason $reason = PenaltyReason::Late;
 
     #[ORM\Column]
-    #[Assert\PositiveOrZero]
+    #[Assert\Positive(message: 'Le montant doit être supérieur à zéro.')]
     private int $amountCents = 0;
 
     #[ORM\Column]
@@ -54,7 +55,7 @@ class Penalty
     public function setReason(PenaltyReason $r): static { $this->reason = $r; return $this; }
 
     public function getAmountCents(): int { return $this->amountCents; }
-    public function setAmountCents(int $c): static { $this->amountCents = $c; return $this; }
+    public function setAmountCents(?int $c): static { $this->amountCents = $c ?? 0; return $this; }
 
     public function getCreatedAt(): \DateTimeImmutable { return $this->createdAt; }
     public function setCreatedAt(\DateTimeImmutable $d): static { $this->createdAt = $d; return $this; }

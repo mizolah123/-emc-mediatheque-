@@ -46,7 +46,7 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
     public function getId(): ?int { return $this->id; }
 
     public function getEmail(): string { return $this->email; }
-    public function setEmail(string $email): static { $this->email = mb_strtolower(trim($email)); return $this; }
+    public function setEmail(?string $email): static { $this->email = mb_strtolower(trim((string) $email)); return $this; }
 
     public function getUserIdentifier(): string { return $this->email; }
 
@@ -62,13 +62,13 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
     public function setRoles(array $roles): static { $this->roles = array_values($roles); return $this; }
 
     public function getPassword(): string { return $this->password; }
-    public function setPassword(string $password): static { $this->password = $password; return $this; }
+    public function setPassword(?string $password): static { $this->password = $password ?? ''; return $this; }
 
     public function getFirstName(): string { return $this->firstName; }
-    public function setFirstName(string $n): static { $this->firstName = $n; return $this; }
+    public function setFirstName(?string $n): static { $this->firstName = $n ?? ''; return $this; }
 
     public function getLastName(): string { return $this->lastName; }
-    public function setLastName(string $n): static { $this->lastName = $n; return $this; }
+    public function setLastName(?string $n): static { $this->lastName = $n ?? ''; return $this; }
 
     public function getFullName(): string { return trim($this->firstName.' '.$this->lastName); }
 

@@ -62,7 +62,7 @@ class Contribution
     public function setEdition(?Edition $e): static { $this->edition = $e; return $this; }
 
     public function getPosition(): int { return $this->position; }
-    public function setPosition(int $p): static { $this->position = $p; return $this; }
+    public function setPosition(?int $p): static { $this->position = $p ?? 0; return $this; }
 
     public function __toString(): string
     {

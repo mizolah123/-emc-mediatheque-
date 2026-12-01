@@ -82,7 +82,7 @@ class Member
     }
 
     public function getCardNumber(): string { return $this->cardNumber; }
-    public function setCardNumber(string $n): static { $this->cardNumber = $n; return $this; }
+    public function setCardNumber(?string $n): static { $this->cardNumber = $n ?? ''; return $this; }
 
     public function getPlan(): ?SubscriptionPlan { return $this->plan; }
     public function setPlan(?SubscriptionPlan $p): static { $this->plan = $p; return $this; }
@@ -91,7 +91,8 @@ class Member
     public function setHomeSite(?Site $s): static { $this->homeSite = $s; return $this; }
 
     public function getSubscriptionEndsAt(): \DateTimeImmutable { return $this->subscriptionEndsAt; }
-    public function setSubscriptionEndsAt(\DateTimeImmutable $d): static { $this->subscriptionEndsAt = $d; return $this; }
+    /** Champ vidé dans le formulaire : on garde l'échéance par défaut (dans un an). */
+    public function setSubscriptionEndsAt(?\DateTimeImmutable $d): static { $this->subscriptionEndsAt = $d ?? $this->subscriptionEndsAt; return $this; }
 
     public function isSubscriptionActive(\DateTimeImmutable $at): bool
     {

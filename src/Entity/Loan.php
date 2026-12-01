@@ -65,7 +65,7 @@ class Loan
     public function setReturnedAt(?\DateTimeImmutable $d): static { $this->returnedAt = $d; return $this; }
 
     public function getRenewals(): int { return $this->renewals; }
-    public function setRenewals(int $n): static { $this->renewals = $n; return $this; }
+    public function setRenewals(?int $n): static { $this->renewals = $n ?? 0; return $this; }
 
     public function isOpen(): bool { return $this->returnedAt === null; }
 
