@@ -61,6 +61,10 @@ class CatalogController extends AbstractController
             'types' => DocumentType::cases(),
             'siteId' => $siteId,
             'sites' => $this->sites->findBy([], ['name' => 'ASC']),
+            'stats' => [
+                'works' => $this->works->count([]),
+                'copies' => $this->copies->count([]),
+            ],
         ]);
     }
 

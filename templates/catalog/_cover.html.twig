@@ -1,6 +1,14 @@
-{% set icons = {livre: '📕', bd: '💬', dvd: '📀'} %}
-{% if url %}
-    <img src="{{ url }}" alt="Couverture" class="cover {{ large|default(false) ? 'cover-lg' }}" loading="lazy">
-{% else %}
-    <div class="cover {{ large|default(false) ? 'cover-lg' }}">{{ icons[type] ?? '📘' }}</div>
-{% endif %}
+{# Couverture : image Open Library si disponible, sinon couverture générée (couleur par type). #}
+{% set typeLabels = {livre: 'Livre', bd: 'BD', dvd: 'DVD'} %}
+{% set variant = 'v' ~ (work.id % 4) %}
+<div class="cover {{ class|default('') }}">
+    {% if showTag is not defined or showTag %}<span class="type-tag">{{ typeLabels[work.type.value] ?? '' }}</span>{% endif %}
+    {% if work.coverUrl %}
+        <img src="{{ work.coverUrl }}" alt="Couverture de {{ work.title }}" loading="lazy">
+    {% else %}
+        <div class="cover-fallback cover-{{ work.type.value }} {{ variant }}">
+            <div class="ct">{{ work.title|length > 60 ? work.title|slice(0, 57) ~ '…' : work.title }}</div>
+            <div class="ca">{{ work.creatorsLabel|split(',')|first }}</div>
+        </div>
+    {% endif %}
+</div>

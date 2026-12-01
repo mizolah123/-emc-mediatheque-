@@ -1,56 +1,89 @@
 {% extends 'base.html.twig' %}
 
-{% block body %}
-<h1 class="h3 mb-3">Catalogue du réseau</h1>
+{% block hero %}
+<section class="hero {{ q or type or siteId ? 'hero-compact' }}">
+    <div class="container">
+        <h1>Trouvez votre prochaine histoire.</h1>
+        <p class="lead">Livres, bandes dessinées et films de nos deux médiathèques, réunis dans un seul catalogue.
+            Réservez en ligne et retirez votre document dans le site de votre choix.</p>
+        <div class="hero-stats">
+            <div><strong>{{ stats.works }}</strong>œuvres</div>
+            <div><strong>{{ stats.copies }}</strong>exemplaires</div>
+            <div><strong>2</strong>médiathèques</div>
+        </div>
+    </div>
+</section>
+{% endblock %}
 
-<form method="get" class="row g-2 mb-4">
-    <div class="col-md-5"><input type="search" name="q" value="{{ q }}" class="form-control" placeholder="Titre, auteur, traducteur, éditeur ou ISBN…" autofocus></div>
-    <div class="col-md-2">
-        <select name="type" class="form-select">
-            <option value="">Tous types</option>
-            {% for t in types %}<option value="{{ t.value }}" {{ type == t ? 'selected' }}>{{ t.label }}</option>{% endfor %}
-        </select>
+{% block body %}
+<form method="get" class="search-panel mb-4">
+    <div class="row g-2">
+        <div class="col-lg-6 search-icon">
+            <input type="search" name="q" value="{{ q }}" class="form-control" placeholder="Titre, auteur, traducteur, éditeur ou ISBN…" aria-label="Rechercher">
+        </div>
+        <div class="col-6 col-lg-3">
+            <select name="site" class="form-select" aria-label="Disponibilité">
+                <option value="">Tous les sites</option>
+                {% for s in sites %}<option value="{{ s.id }}" {{ siteId == s.id ? 'selected' }}>Disponible à {{ s.name|replace({'Médiathèque ': ''}) }}</option>{% endfor %}
+            </select>
+        </div>
+        <div class="col-6 col-lg-3"><button class="btn btn-accent w-100">Rechercher</button></div>
     </div>
-    <div class="col-md-3">
-        <select name="site" class="form-select">
-            <option value="">Tous les sites</option>
-            {% for s in sites %}<option value="{{ s.id }}" {{ siteId == s.id ? 'selected' }}>Disponible à {{ s.name }}</option>{% endfor %}
-        </select>
-    </div>
-    <div class="col-md-2"><button class="btn btn-primary w-100">Rechercher</button></div>
+    {% if type %}<input type="hidden" name="type" value="{{ type.value }}">{% endif %}
 </form>
 
-<p class="text-muted">{{ total }} résultat{{ total > 1 ? 's' }}</p>
-
-<div class="row g-3">
-    {% for work in works %}
-        <div class="col-lg-6">
-            <div class="work-card h-100">
-                {% include 'catalog/_cover.html.twig' with {url: work.coverUrl, type: work.type.value} %}
-                <div class="flex-grow-1">
-                    <a href="{{ path('app_work', {id: work.id}) }}" class="fw-bold text-decoration-none">{{ work.title }}</a>
-                    <div class="small text-muted">{{ work.type.label }}{% if work.creatorsLabel %} · {{ work.creatorsLabel }}{% endif %}{% if work.firstPublishedYear %} · {{ work.firstPublishedYear }}{% endif %}</div>
-                    <div class="avail mt-2">
-                        {% for edition in work.editions %}
-                            {% for siteName, a in availability[edition.id] ?? {} %}
-                                <div>{{ siteName }} :
-                                    {% if a.available > 0 %}<span class="ok">{{ a.available }} disponible{{ a.available > 1 ? 's' }}</span>
-                                    {% else %}<span class="ko">emprunté</span>{% endif %}
-                                    {% if work.editions|length > 1 %}<span class="text-muted">({{ edition.publisher }})</span>{% endif %}
-                                </div>
-                            {% endfor %}
-                        {% endfor %}
-                    </div>
-                </div>
-            </div>
-        </div>
-    {% else %}
-        <p>Aucun document ne correspond à votre recherche.</p>
-    {% endfor %}
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+    <div class="chips">
+        {% set base = app.request.query.all|merge({page: 1}) %}
+        <a class="chip {{ type is null ? 'active' }}" href="{{ path('app_home', base|merge({type: null})) }}">Tout</a>
+        {% for t in types %}
+            <a class="chip {{ type == t ? 'active' }}" href="{{ path('app_home', base|merge({type: t.value})) }}">{{ t.label }}</a>
+        {% endfor %}
+    </div>
+    <div class="text-muted small">
+        {{ total }} résultat{{ total > 1 ? 's' }}{% if q %} pour « <strong>{{ q }}</strong> »{% endif %}
+    </div>
 </div>
 
+{% if works is empty %}
+    <div class="panel text-center py-5">
+        <div style="font-size:3rem">🔎</div>
+        <h2 class="h4 mt-2">Aucun document ne correspond à votre recherche</h2>
+        <p class="text-muted">Essayez un autre mot-clé, ou <a href="{{ path('app_home') }}">parcourez tout le catalogue</a>.</p>
+    </div>
+{% else %}
+<div class="doc-grid">
+    {% for work in works %}
+        {% set perSite = {} %}
+        {% for edition in work.editions %}
+            {% for siteName, a in availability[edition.id] ?? {} %}
+                {% set prev = perSite[siteName] ?? {available: 0, total: 0} %}
+                {% set perSite = perSite|merge({(siteName): {available: prev.available + a.available, total: prev.total + a.total}}) %}
+            {% endfor %}
+        {% endfor %}
+        <a class="doc-card" href="{{ path('app_work', {id: work.id}) }}">
+            {% include 'catalog/_cover.html.twig' with {work: work} %}
+            <div class="body">
+                <div class="title">{{ work.title }}</div>
+                <div class="by">{{ work.creatorsLabel ?: 'Auteur inconnu' }}{% if work.firstPublishedYear and work.firstPublishedYear > 0 %} · {{ work.firstPublishedYear }}{% endif %}</div>
+                <div class="avail">
+                    {% for siteName, a in perSite %}
+                        {% set short = siteName|replace({'Médiathèque ': ''}) %}
+                        {% if a.available > 0 %}<span class="pill pill-ok">{{ short }} · {{ a.available }} dispo</span>
+                        {% else %}<span class="pill pill-ko">{{ short }} · emprunté</span>{% endif %}
+                    {% else %}
+                        <span class="pill pill-none">Indisponible</span>
+                    {% endfor %}
+                </div>
+            </div>
+        </a>
+    {% endfor %}
+</div>
+{% endif %}
+
 {% if pages > 1 %}
-<nav class="mt-4"><ul class="pagination flex-wrap">
+<nav class="mt-5 d-flex justify-content-center"><ul class="pagination flex-wrap">
+    {% if page > 1 %}<li class="page-item"><a class="page-link" href="{{ path('app_home', app.request.query.all|merge({page: page - 1})) }}">‹</a></li>{% endif %}
     {% for p in 1..pages %}
         {% if p == 1 or p == pages or (p - page)|abs <= 2 %}
             <li class="page-item {{ p == page ? 'active' }}"><a class="page-link" href="{{ path('app_home', app.request.query.all|merge({page: p})) }}">{{ p }}</a></li>
@@ -58,6 +91,7 @@
             <li class="page-item disabled"><span class="page-link">…</span></li>
         {% endif %}
     {% endfor %}
+    {% if page < pages %}<li class="page-item"><a class="page-link" href="{{ path('app_home', app.request.query.all|merge({page: page + 1})) }}">›</a></li>{% endif %}
 </ul></nav>
 {% endif %}
 {% endblock %}

@@ -80,8 +80,8 @@ final class WebAccessTest extends WebTestCase
         $crawler = $this->client->request('GET', '/?q=camus');
 
         self::assertResponseIsSuccessful();
-        self::assertSelectorTextContains('.work-card', 'La Peste');
-        self::assertSelectorTextContains('.avail', '1 disponible');
+        self::assertSelectorTextContains('.doc-card', 'La Peste');
+        self::assertSelectorTextContains('.avail', 'Talborjt · 1 dispo');
 
         $this->client->request('GET', '/?q=inexistant');
         self::assertSelectorTextContains('main', 'Aucun document');
@@ -90,7 +90,7 @@ final class WebAccessTest extends WebTestCase
     public function testSearchByIsbn(): void
     {
         $this->client->request('GET', '/?q=978-2-07-036042-0');
-        self::assertSelectorTextContains('.work-card', 'La Peste');
+        self::assertSelectorTextContains('.doc-card', 'La Peste');
     }
 
     public function testMemberCannotAccessBackOffice(): void

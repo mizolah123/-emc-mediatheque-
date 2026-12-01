@@ -3,34 +3,48 @@
 {% block title %}Connexion — {{ parent() }}{% endblock %}
 
 {% block body %}
-<div class="row justify-content-center">
-    <div class="col-md-5">
-        <div class="card shadow-sm"><div class="card-body p-4">
-            <h1 class="h4 mb-3">Connexion</h1>
-            {% if error %}
-                <div class="alert alert-danger">{{ error.messageKey|trans(error.messageData, 'security') }}</div>
-            {% endif %}
-            <form method="post" action="{{ path('app_login') }}">
-                <label class="form-label" for="username">Email</label>
-                <input type="email" value="{{ last_username }}" name="_username" id="username" class="form-control mb-3" autocomplete="email" required autofocus>
-                <label class="form-label" for="password">Mot de passe</label>
-                <input type="password" name="_password" id="password" class="form-control mb-3" autocomplete="current-password" required>
-                <input type="hidden" name="_csrf_token" value="{{ csrf_token('authenticate') }}">
-                <div class="form-check mb-3">
-                    <input type="checkbox" name="_remember_me" id="remember" class="form-check-input">
-                    <label for="remember" class="form-check-label">Rester connecté</label>
+<div class="login-wrap my-3">
+    <div class="login-side">
+        <h1 class="display-6 mb-3">Bon retour parmi nous.</h1>
+        <p class="opacity-75 mb-0">Suivez vos prêts, prolongez-les, réservez dans l'une ou l'autre de nos médiathèques et retrouvez tout votre historique de lecture.</p>
+    </div>
+    <div class="login-form">
+        <h2 class="h3 mb-4">Connexion</h2>
+        {% if error %}
+            <div class="alert alert-danger">{{ error.messageKey|trans(error.messageData, 'security') }}</div>
+        {% endif %}
+        <form method="post" action="{{ path('app_login') }}">
+            <label class="form-label fw-semibold small" for="username">Email</label>
+            <input type="email" value="{{ last_username }}" name="_username" id="username" class="form-control form-control-lg mb-3" autocomplete="email" required autofocus>
+            <label class="form-label fw-semibold small" for="password">Mot de passe</label>
+            <input type="password" name="_password" id="password" class="form-control form-control-lg mb-3" autocomplete="current-password" required>
+            <input type="hidden" name="_csrf_token" value="{{ csrf_token('authenticate') }}">
+            <div class="form-check mb-4">
+                <input type="checkbox" name="_remember_me" id="remember" class="form-check-input">
+                <label for="remember" class="form-check-label">Rester connecté</label>
+            </div>
+            <button class="btn btn-brand btn-lg w-100">Se connecter</button>
+        </form>
+
+        <div class="mt-4">
+            <div class="small text-muted mb-2">Comptes de démonstration (cliquez pour remplir) :</div>
+            {% for a in [
+                ['Adhérent', 'adherent@mediatheque.test', 'adherent123'],
+                ['Bibliothécaire', 'biblio@mediatheque.test', 'biblio123'],
+                ['Administrateur', 'admin@mediatheque.test', 'admin123'],
+            ] %}
+                <div class="demo-account" data-email="{{ a[1] }}" data-password="{{ a[2] }}">
+                    <strong>{{ a[0] }}</strong><code>{{ a[1] }}</code>
                 </div>
-                <button class="btn btn-primary w-100">Se connecter</button>
-            </form>
-        </div></div>
-        <div class="card mt-3"><div class="card-body small">
-            <strong>Comptes de démonstration</strong>
-            <ul class="mb-0">
-                <li>Administrateur : admin@mediatheque.test / admin123</li>
-                <li>Bibliothécaire : biblio@mediatheque.test / biblio123</li>
-                <li>Adhérent : adherent@mediatheque.test / adherent123</li>
-            </ul>
-        </div></div>
+            {% endfor %}
+        </div>
     </div>
 </div>
+<script>
+    document.querySelectorAll('.demo-account').forEach(el => el.addEventListener('click', () => {
+        document.getElementById('username').value = el.dataset.email;
+        document.getElementById('password').value = el.dataset.password;
+        document.getElementById('password').focus();
+    }));
+</script>
 {% endblock %}

@@ -3,57 +3,78 @@
 {% block title %}{{ work.title }} — {{ parent() }}{% endblock %}
 
 {% block body %}
-<a href="{{ path('app_home') }}" class="small">← Retour au catalogue</a>
+<a href="{{ path('app_home') }}" class="back-link">← Retour au catalogue</a>
 
-<div class="d-flex gap-4 mt-3 flex-wrap">
-    {% include 'catalog/_cover.html.twig' with {url: work.coverUrl, type: work.type.value, large: true} %}
+<div class="work-hero d-flex gap-4 mt-3 flex-wrap flex-md-nowrap">
+    {% include 'catalog/_cover.html.twig' with {work: work, class: 'cover-lg'} %}
     <div class="flex-grow-1">
-        <h1 class="h3">{{ work.title }}</h1>
-        <p class="text-muted">{{ work.type.label }}{% if work.firstPublishedYear %} · première parution {{ work.firstPublishedYear }}{% endif %}</p>
-        {% if work.contributions|length %}
-            <p>{% for c in work.contributions %}<span class="badge text-bg-light border me-1">{{ c.role.label }} : {{ c.contributor.name }}</span>{% endfor %}</p>
+        <div class="text-uppercase small fw-semibold" style="color:var(--accent);letter-spacing:.06em">{{ work.type.label }}</div>
+        <h1 class="mt-1 mb-2">{{ work.title }}</h1>
+        {% if work.firstPublishedYear and work.firstPublishedYear > 0 %}
+            <p class="text-muted mb-3">Première parution en {{ work.firstPublishedYear }} · {{ work.editions|length }} édition{{ work.editions|length > 1 ? 's' }} au catalogue</p>
         {% endif %}
-        {% if work.summary %}<p>{{ work.summary }}</p>{% endif %}
+        <div class="mb-3">
+            {% for c in work.contributions %}
+                <span class="credit"><small>{{ c.role.label }}</small> {{ c.contributor.name }}</span>
+            {% endfor %}
+        </div>
+        {% if work.summary %}<p class="fs-6" style="max-width:720px">{{ work.summary }}</p>{% endif %}
     </div>
 </div>
 
-<h2 class="h5 mt-4">Éditions et disponibilité</h2>
+<h2 class="h4 mt-5 mb-3">Éditions et disponibilité</h2>
+<div class="d-flex flex-column gap-3">
 {% for edition in work.editions %}
-    <div class="card mb-3"><div class="card-body">
-        <div class="d-flex justify-content-between flex-wrap gap-3">
-            <div>
-                <strong>{{ edition.publisher ?? 'Éditeur inconnu' }}</strong>{% if edition.publishedYear %} ({{ edition.publishedYear }}){% endif %}
-                <div class="small text-muted">
-                    {% if edition.isbn %}ISBN {{ edition.isbn }} · {% endif %}
-                    {% if edition.language %}{{ edition.language }} · {% endif %}
-                    {% if edition.pageCount %}{{ edition.pageCount }} pages{% endif %}
+    <div class="edition-card">
+        <div class="d-flex justify-content-between flex-wrap gap-4">
+            <div class="flex-grow-1" style="min-width:260px">
+                <div class="fw-semibold fs-5 serif">{{ edition.publisher ?? 'Éditeur inconnu' }}{% if edition.publishedYear %} <span class="text-muted fw-normal">· {{ edition.publishedYear }}</span>{% endif %}</div>
+                <div class="small text-muted mb-2">
+                    {% set facts = [] %}
+                    {% if edition.isbn %}{% set facts = facts|merge(['ISBN ' ~ edition.isbn]) %}{% endif %}
+                    {% if edition.language %}{% set facts = facts|merge([edition.language]) %}{% endif %}
+                    {% if edition.pageCount %}{% set facts = facts|merge([edition.pageCount ~ ' pages']) %}{% endif %}
+                    {{ facts|join(' · ') }}
                 </div>
-                {% for c in edition.contributions %}<div class="small">{{ c.role.label }} : {{ c.contributor.name }}</div>{% endfor %}
-                <ul class="small mt-2 mb-0">
+                {% for c in edition.contributions %}<span class="credit"><small>{{ c.role.label }}</small> {{ c.contributor.name }}</span>{% endfor %}
+
+                <div class="mt-2" style="max-width:420px">
                     {% for siteName, a in availability[edition.id] ?? {} %}
-                        <li>{{ siteName }} : {{ a.available }} disponible(s) sur {{ a.total }}</li>
+                        <div class="site-avail">
+                            <span>{{ siteName }}</span>
+                            {% if a.available > 0 %}<span class="pill pill-ok">{{ a.available }} disponible{{ a.available > 1 ? 's' }} sur {{ a.total }}</span>
+                            {% else %}<span class="pill pill-ko">Tous empruntés ({{ a.total }})</span>{% endif %}
+                        </div>
                     {% else %}
-                        <li class="text-muted">Aucun exemplaire en circulation</li>
+                        <div class="site-avail"><span class="pill pill-none">Aucun exemplaire en circulation</span></div>
                     {% endfor %}
-                </ul>
+                </div>
             </div>
-            <div>
+
+            <div class="reserve-box align-self-start">
                 {% if is_granted('ROLE_MEMBER') %}
-                    <form method="post" action="{{ path('app_reserve', {id: edition.id}) }}" class="d-flex gap-2">
+                    <div class="fw-semibold mb-2">Réserver ce document</div>
+                    <form method="post" action="{{ path('app_reserve', {id: edition.id}) }}">
                         <input type="hidden" name="_token" value="{{ csrf_token('reserve' ~ edition.id) }}">
-                        <select name="pickup_site" class="form-select form-select-sm">
+                        <label class="small text-muted mb-1">Site de retrait</label>
+                        <select name="pickup_site" class="form-select form-select-sm mb-2">
                             {% for s in sites %}
-                                <option value="{{ s.id }}" {{ app.user.member and app.user.member.homeSite.id == s.id ? 'selected' }}>Retrait à {{ s.name }}</option>
+                                <option value="{{ s.id }}" {{ app.user.member and app.user.member.homeSite.id == s.id ? 'selected' }}>{{ s.name }}</option>
                             {% endfor %}
                         </select>
-                        <button class="btn btn-sm btn-primary text-nowrap">Réserver</button>
+                        <button class="btn btn-accent w-100">Réserver</button>
                     </form>
-                    <div class="small text-muted mt-1">Un document de l'autre site vous sera acheminé.</div>
+                    <div class="small text-muted mt-2">Disponible dans l'autre site ? Nous l'acheminons pour vous.</div>
                 {% elseif not app.user %}
-                    <a href="{{ path('app_login') }}" class="btn btn-sm btn-outline-primary">Se connecter pour réserver</a>
+                    <div class="fw-semibold mb-1">Envie de le lire ?</div>
+                    <p class="small text-muted mb-2">Connectez-vous avec votre carte d'adhérent pour réserver.</p>
+                    <a href="{{ path('app_login') }}" class="btn btn-brand w-100">Se connecter</a>
+                {% else %}
+                    <div class="small text-muted">Réservation réservée aux comptes adhérents.</div>
                 {% endif %}
             </div>
         </div>
-    </div></div>
+    </div>
 {% endfor %}
+</div>
 {% endblock %}
