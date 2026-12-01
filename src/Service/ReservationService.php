@@ -24,6 +24,7 @@ final class ReservationService
 {
     public function __construct(
         private readonly EntityManagerInterface $em,
+        private readonly Transaction $tx,
         private readonly ReservationRepository $reservations,
         private readonly CopyRepository $copies,
         private readonly LoanRepository $loans,
@@ -35,7 +36,7 @@ final class ReservationService
 
     public function reserve(Member $member, Edition $edition, Site $pickupSite): Reservation
     {
-        return $this->em->wrapInTransaction(function () use ($member, $edition, $pickupSite): Reservation {
+        return $this->tx->run(function () use ($member, $edition, $pickupSite): Reservation {
             // Sérialise les réservations concurrentes sur une même édition
             $this->em->lock($edition, LockMode::PESSIMISTIC_WRITE);
             $now = $this->clock->now();
@@ -80,7 +81,7 @@ final class ReservationService
 
     public function cancel(Reservation $reservation): void
     {
-        $this->em->wrapInTransaction(function () use ($reservation): void {
+        $this->tx->run(function () use ($reservation): void {
             if (!$reservation->isActive()) {
                 throw new BusinessRuleException('Cette réservation n\'est plus active.');
             }
@@ -104,7 +105,7 @@ final class ReservationService
     {
         $count = 0;
         foreach ($this->reservations->findExpiredHolds($this->clock->now()) as $reservation) {
-            $this->em->wrapInTransaction(function () use ($reservation): void {
+            $this->tx->run(function () use ($reservation): void {
                 $reservation->setStatus(ReservationStatus::Expired)->setClosedAt($this->clock->now());
                 $copy = $reservation->getAssignedCopy();
                 if ($copy !== null && $copy->getStatus() === CopyStatus::OnHold) {

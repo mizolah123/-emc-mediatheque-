@@ -31,6 +31,7 @@ final class IsbnImportService
     public const FIELDS = ['title' => 'Titre', 'authors' => 'Auteurs', 'publisher' => 'Éditeur', 'publishedYear' => 'Année', 'pageCount' => 'Pages', 'coverUrl' => 'Couverture'];
 
     public function __construct(
+        private readonly \App\Service\Transaction $tx,
         private readonly OpenLibraryClient $client,
         private readonly EditionRepository $editions,
         private readonly ContributorRepository $contributors,
@@ -74,7 +75,7 @@ final class IsbnImportService
         }
         $authors = $this->splitNames($f['authors'] ?? '');
 
-        return $this->em->wrapInTransaction(function () use ($f, $isbn, $title, $authors, $site, $copies): Edition {
+        return $this->tx->run(function () use ($f, $isbn, $title, $authors, $site, $copies): Edition {
             $type = DocumentType::tryFrom((string) ($f['type'] ?? '')) ?? DocumentType::Book;
             $work = $this->findSameWork($title, $authors);
             if ($work === null) {

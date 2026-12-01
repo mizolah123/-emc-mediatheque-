@@ -24,6 +24,7 @@ final class LoanService
 {
     public function __construct(
         private readonly EntityManagerInterface $em,
+        private readonly Transaction $tx,
         private readonly LoanRepository $loans,
         private readonly ReservationRepository $reservations,
         private readonly PenaltyService $penalties,
@@ -34,7 +35,7 @@ final class LoanService
 
     public function checkout(Member $member, Copy $copy, Site $site): Loan
     {
-        return $this->em->wrapInTransaction(function () use ($member, $copy, $site): Loan {
+        return $this->tx->run(function () use ($member, $copy, $site): Loan {
             $this->em->lock($copy, LockMode::PESSIMISTIC_WRITE);
             $this->em->refresh($copy);
             $now = $this->clock->now();
@@ -91,7 +92,7 @@ final class LoanService
      */
     public function return(Loan $loan, Site $site, int $damageCents = 0, ?string $damageNote = null): Loan
     {
-        return $this->em->wrapInTransaction(function () use ($loan, $site, $damageCents, $damageNote): Loan {
+        return $this->tx->run(function () use ($loan, $site, $damageCents, $damageNote): Loan {
             $copy = $loan->getCopy();
             $this->em->lock($copy, LockMode::PESSIMISTIC_WRITE);
             $this->em->refresh($loan);
@@ -118,7 +119,7 @@ final class LoanService
 
     public function renew(Loan $loan): Loan
     {
-        return $this->em->wrapInTransaction(function () use ($loan): Loan {
+        return $this->tx->run(function () use ($loan): Loan {
             $this->em->lock($loan, LockMode::PESSIMISTIC_WRITE);
             $now = $this->clock->now();
             $plan = $loan->getMember()->getPlan();
@@ -147,7 +148,7 @@ final class LoanService
     /** L'adhérent déclare avoir perdu le document : facturation du prix de remplacement (+ retard éventuel). */
     public function declareLost(Loan $loan): Loan
     {
-        return $this->em->wrapInTransaction(function () use ($loan): Loan {
+        return $this->tx->run(function () use ($loan): Loan {
             $copy = $loan->getCopy();
             $this->em->lock($copy, LockMode::PESSIMISTIC_WRITE);
             if (!$loan->isOpen()) {
@@ -168,7 +169,7 @@ final class LoanService
     /** Signalement d'un exemplaire abîmé hors prêt (inventaire) : sort de la circulation. */
     public function markDamaged(Copy $copy, ?string $note = null): void
     {
-        $this->em->wrapInTransaction(function () use ($copy, $note): void {
+        $this->tx->run(function () use ($copy, $note): void {
             $this->em->lock($copy, LockMode::PESSIMISTIC_WRITE);
             if ($copy->getStatus() === CopyStatus::OnLoan) {
                 throw new BusinessRuleException('Exemplaire en prêt : enregistrez le retour avec dégradation.');

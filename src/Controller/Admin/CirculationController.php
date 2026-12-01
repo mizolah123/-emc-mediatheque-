@@ -28,6 +28,7 @@ use Symfony\Component\HttpFoundation\Response;
 class CirculationController extends AbstractController
 {
     public function __construct(
+        private readonly \App\Service\Transaction $tx,
         private readonly SiteRepository $sites,
         private readonly MemberRepository $members,
         private readonly CopyRepository $copies,
@@ -152,7 +153,7 @@ class CirculationController extends AbstractController
         $copy = $this->copies->findOneBy(['barcode' => strtoupper(trim($barcode))])
             ?? throw new BusinessRuleException('Code-barres inconnu.');
         $to = $this->sites->find($toSiteId) ?? throw new BusinessRuleException('Site inconnu.');
-        $this->em->wrapInTransaction(function () use ($copy, $to): void {
+        $this->tx->run(function () use ($copy, $to): void {
             $this->circulation->manualTransfer($copy, $to);
             $this->em->flush();
         });

@@ -25,6 +25,7 @@ use Symfony\Component\HttpFoundation\RedirectResponse;
 class TransferCrudController extends AbstractCrudController
 {
     public function __construct(
+        private readonly \App\Service\Transaction $tx,
         private readonly CirculationService $circulation,
         private readonly EntityManagerInterface $em,
         private readonly AdminUrlGenerator $urls,
@@ -58,7 +59,7 @@ class TransferCrudController extends AbstractCrudController
         /** @var Transfer $t */
         $t = $context->getEntity()->getInstance();
         try {
-            $this->em->wrapInTransaction(function () use ($t): void {
+            $this->tx->run(function () use ($t): void {
                 $this->circulation->receiveTransfer($t);
                 $this->em->flush();
             });
