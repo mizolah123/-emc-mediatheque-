@@ -1,0 +1,129 @@
+{% extends '@EasyAdmin/page/content.html.twig' %}
+
+{% block content_title %}Créer des fiches depuis Open Library{% endblock %}
+
+{% block main %}
+{% set token = csrf_token('isbn_import') %}
+{% if error %}<div class="alert alert-danger">{{ error }}</div>{% endif %}
+
+<div class="row g-4">
+<div class="col-lg-6">
+    <div class="card"><div class="card-body">
+        <h3 class="h5">À l'unité</h3>
+        <form method="get" class="d-flex gap-2">
+            <input name="isbn" class="form-control" placeholder="ISBN-10 ou ISBN-13 (ex. 9780140328721)" value="{{ isbn }}" required>
+            <button class="btn btn-primary">Rechercher</button>
+        </form>
+
+        {% if lookup %}
+            <hr>
+            {% if lookup.existing %}
+                <p>L'ISBN <strong>{{ lookup.isbn }}</strong> est déjà au catalogue :
+                    <strong>{{ lookup.existing }}</strong>.</p>
+                {% if lookup.data is null %}
+                    <p class="text-muted">Open Library ne connaît pas cet ISBN : rien à comparer.</p>
+                {% elseif lookup.diffs is empty %}
+                    <div class="alert alert-success">Les données du catalogue concordent avec Open Library.</div>
+                {% else %}
+                    <p>Écarts détectés. <strong>Rien n'est modifié sans votre accord</strong> : cochez les champs à reprendre d'Open Library.</p>
+                    <form method="post">
+                        <input type="hidden" name="_token" value="{{ token }}"><input type="hidden" name="op" value="apply">
+                        <input type="hidden" name="edition" value="{{ lookup.existing.id }}">
+                        <table class="table table-sm">
+                            <thead><tr><th></th><th>Champ</th><th>Catalogue</th><th>Open Library</th></tr></thead>
+                            <tbody>
+                            {% for field, d in lookup.diffs %}
+                                <tr><td><input type="checkbox" name="apply[{{ field }}]" value="1" class="form-check-input"></td>
+                                    <td>{{ d.label }}</td>
+                                    <td>{{ d.catalog ?? '—' }}</td>
+                                    <td>{% if field == 'coverUrl' %}<img src="{{ d.openlibrary }}" style="height:60px">{% else %}{{ d.openlibrary }}{% endif %}</td></tr>
+                            {% endfor %}
+                            </tbody>
+                        </table>
+                        <button class="btn btn-warning">Appliquer la sélection</button>
+                    </form>
+                {% endif %}
+            {% elseif form %}
+                {% if lookup.data %}
+                    {% set missing = lookup.data.missingFields %}
+                    <div class="alert {{ missing ? 'alert-warning' : 'alert-success' }}">
+                        Trouvé sur Open Library{% if missing %} — <strong>données incomplètes</strong> : {{ missing|join(', ') }}. Complétez avant de valider.{% else %}. Vérifiez puis validez.{% endif %}
+                    </div>
+                {% else %}
+                    <div class="alert alert-warning">ISBN valide mais <strong>introuvable sur Open Library</strong> : saisissez la fiche manuellement.</div>
+                {% endif %}
+
+                <form method="post">
+                    <input type="hidden" name="_token" value="{{ token }}"><input type="hidden" name="op" value="create">
+                    <input type="hidden" name="isbn" value="{{ form.isbn }}">
+                    <input type="hidden" name="authorKeys" value="{{ form.authorKeys|json_encode }}">
+                    <div class="d-flex gap-3">
+                        {% if form.coverUrl %}<img src="{{ form.coverUrl }}" style="height:150px;border-radius:4px">{% endif %}
+                        <div class="flex-grow-1">
+                            <label class="form-label small">ISBN</label><input class="form-control form-control-sm mb-2" value="{{ form.isbn }}" disabled>
+                            <label class="form-label small">Titre *</label>
+                            <input name="title" class="form-control form-control-sm mb-2 {{ not form.title ? 'is-invalid' }}" value="{{ form.title }}" required>
+                            <label class="form-label small">Auteurs (séparés par des virgules)</label>
+                            <input name="authors" class="form-control form-control-sm mb-2 {{ not form.authors ? 'is-invalid' }}" value="{{ form.authors }}">
+                        </div>
+                    </div>
+                    <div class="row g-2">
+                        <div class="col-6"><label class="form-label small">Éditeur</label><input name="publisher" class="form-control form-control-sm {{ not form.publisher ? 'is-invalid' }}" value="{{ form.publisher }}"></div>
+                        <div class="col-3"><label class="form-label small">Année</label><input name="publishedYear" type="number" class="form-control form-control-sm {{ not form.publishedYear ? 'is-invalid' }}" value="{{ form.publishedYear }}"></div>
+                        <div class="col-3"><label class="form-label small">Pages</label><input name="pageCount" type="number" class="form-control form-control-sm" value="{{ form.pageCount }}"></div>
+                        <div class="col-12"><label class="form-label small">URL de couverture</label><input name="coverUrl" class="form-control form-control-sm" value="{{ form.coverUrl }}"></div>
+                        <div class="col-4"><label class="form-label small">Type</label>
+                            <select name="type" class="form-select form-select-sm">{% for t in types %}<option value="{{ t.value }}" {{ form.type == t.value ? 'selected' }}>{{ t.label }}</option>{% endfor %}</select></div>
+                        <div class="col-5"><label class="form-label small">Site propriétaire</label>
+                            <select name="site" class="form-select form-select-sm">{% for s in sites %}<option value="{{ s.id }}">{{ s.name }}</option>{% endfor %}</select></div>
+                        <div class="col-3"><label class="form-label small">Exemplaires</label><input name="copies" type="number" min="0" max="20" value="1" class="form-control form-control-sm"></div>
+                    </div>
+                    <button class="btn btn-primary mt-3">Créer la fiche</button>
+                </form>
+            {% endif %}
+        {% endif %}
+    </div></div>
+</div>
+
+<div class="col-lg-6">
+    <div class="card"><div class="card-body">
+        <h3 class="h5">Par lot</h3>
+        <p class="small text-muted">Un ISBN par ligne (100 max). Les fiches complètes (titre + auteur) sont créées ;
+            les autres sont listées ci-dessous pour un traitement à l'unité. Les ISBN déjà connus ne sont jamais modifiés.</p>
+        <form method="post">
+            <input type="hidden" name="_token" value="{{ token }}"><input type="hidden" name="op" value="batch">
+            <textarea name="isbns" rows="6" class="form-control mb-2" placeholder="9780140328721&#10;9782070612758&#10;…" required></textarea>
+            <div class="row g-2">
+                <div class="col-4"><select name="type" class="form-select form-select-sm">{% for t in types %}<option value="{{ t.value }}">{{ t.label }}</option>{% endfor %}</select></div>
+                <div class="col-5"><select name="site" class="form-select form-select-sm">{% for s in sites %}<option value="{{ s.id }}">{{ s.name }}</option>{% endfor %}</select></div>
+                <div class="col-3"><input name="copies" type="number" min="0" max="20" value="1" class="form-control form-control-sm" title="Exemplaires par fiche"></div>
+            </div>
+            <button class="btn btn-primary mt-2">Importer le lot</button>
+        </form>
+
+        {% if report is not null %}
+            {% set labels = {created: ['Créée', 'success'], exists: ['Existante', 'secondary'], incomplete: ['Incomplète', 'warning'], not_found: ['Introuvable', 'warning'], invalid: ['Invalide', 'danger'], duplicate: ['Doublon', 'secondary']} %}
+            <hr>
+            <h4 class="h6">Rapport ({{ report|filter(r => r.status == 'created')|length }} créée(s) sur {{ report|length }})</h4>
+            <table class="table table-sm small">
+                <thead><tr><th>ISBN</th><th>Résultat</th><th>Détail</th></tr></thead>
+                <tbody>
+                {% for r in report %}
+                    <tr>
+                        <td>{{ r.input }}</td>
+                        <td><span class="badge bg-{{ labels[r.status][1] }}">{{ labels[r.status][0] }}</span></td>
+                        <td>{{ r.message }}
+                            {% if r.status in ['incomplete', 'not_found', 'exists'] %}
+                                <a href="{{ path('admin_isbn_import', {isbn: r.isbn}) }}">traiter à l'unité →</a>
+                            {% elseif r.edition %}
+                                — {{ r.edition.work.title }}
+                            {% endif %}</td>
+                    </tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        {% endif %}
+    </div></div>
+</div>
+</div>
+{% endblock %}

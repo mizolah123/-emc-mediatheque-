@@ -5,6 +5,16 @@ framework:
     # Note that the session will be started ONLY if you read or write from it.
     session: true
 
+    # API Open Library (gratuite, sans clé). User-Agent explicite, comme le demande Open Library.
+    http_client:
+        scoped_clients:
+            openlibrary.client:
+                base_uri: 'https://openlibrary.org'
+                timeout: 10
+                headers:
+                    User-Agent: 'MediathequesAgadir/1.0 (projet PFE de demonstration)'
+                    Accept: 'application/json'
+
     #esi: true
     #fragments: true
 
