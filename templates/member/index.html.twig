@@ -1,0 +1,98 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}Mon espace — {{ parent() }}{% endblock %}
+
+{% block body %}
+<h1 class="h3">Bonjour {{ member.user.firstName }}</h1>
+<p class="text-muted">Carte {{ member.cardNumber }} · formule {{ member.plan.name }} ({{ member.plan.maxLoans }} prêts de {{ member.plan.loanDurationDays }} jours, {{ member.plan.maxRenewals }} prolongation(s))
+    · abonnement jusqu'au {{ member.subscriptionEndsAt|date('d/m/Y') }} · site {{ member.homeSite.name }}</p>
+
+{% if blocked %}
+    <div class="alert alert-danger">Vos emprunts sont suspendus : {{ debt|number_format(2, ',', ' ') }} DH de pénalités impayées. Réglez-les à l'accueil.</div>
+{% elseif debt > 0 %}
+    <div class="alert alert-warning">Pénalités en attente de règlement : {{ debt|number_format(2, ',', ' ') }} DH.</div>
+{% endif %}
+
+<h2 class="h5 mt-4">Prêts en cours ({{ loans|length }}/{{ member.plan.maxLoans }})</h2>
+<table class="table table-sm bg-white">
+    <thead><tr><th>Document</th><th>Exemplaire</th><th>Emprunté le</th><th>À rendre le</th><th></th></tr></thead>
+    <tbody>
+    {% for l in loans %}
+        {% set late = l.daysLate(now) %}
+        <tr class="{{ late > 0 ? 'table-danger' }}">
+            <td><a href="{{ path('app_work', {id: l.copy.edition.work.id}) }}">{{ l.copy.edition.work.title }}</a></td>
+            <td>{{ l.copy.barcode }}</td>
+            <td>{{ l.loanedAt|date('d/m/Y') }}</td>
+            <td>{{ l.dueAt|date('d/m/Y') }}{% if late > 0 %} <span class="badge bg-danger">{{ late }} j de retard</span>{% endif %}
+                {% if l.renewals > 0 %} <span class="badge bg-secondary">prolongé</span>{% endif %}</td>
+            <td>
+                <form method="post" action="{{ path('app_member_renew', {id: l.id}) }}">
+                    <input type="hidden" name="_token" value="{{ csrf_token('renew' ~ l.id) }}">
+                    <button class="btn btn-sm btn-outline-primary">Prolonger</button>
+                </form>
+            </td>
+        </tr>
+    {% else %}
+        <tr><td colspan="5" class="text-muted">Aucun prêt en cours.</td></tr>
+    {% endfor %}
+    </tbody>
+</table>
+
+<h2 class="h5 mt-4">Mes réservations</h2>
+<table class="table table-sm bg-white">
+    <thead><tr><th>Document</th><th>Retrait</th><th>Statut</th><th></th></tr></thead>
+    <tbody>
+    {% for r in reservations %}
+        <tr>
+            <td>{{ r.edition.work.title }} <span class="small text-muted">({{ r.edition.publisher }})</span></td>
+            <td>{{ r.pickupSite.name }}</td>
+            <td>
+                {% if r.status.value == 'a_retirer' %}<span class="badge bg-success">À retirer avant le {{ r.expiresAt|date('d/m/Y') }}</span>
+                {% elseif r.status.value == 'en_transit' %}<span class="badge bg-info">En route vers votre site</span>
+                {% else %}<span class="badge bg-warning text-dark">En attente — position {{ positions[r.id] }}</span>{% endif %}
+            </td>
+            <td>
+                <form method="post" action="{{ path('app_member_cancel', {id: r.id}) }}" onsubmit="return confirm('Annuler cette réservation ?')">
+                    <input type="hidden" name="_token" value="{{ csrf_token('cancel' ~ r.id) }}">
+                    <button class="btn btn-sm btn-outline-danger">Annuler</button>
+                </form>
+            </td>
+        </tr>
+    {% else %}
+        <tr><td colspan="4" class="text-muted">Aucune réservation. <a href="{{ path('app_home') }}">Parcourir le catalogue</a></td></tr>
+    {% endfor %}
+    </tbody>
+</table>
+
+<div class="row">
+    <div class="col-lg-7">
+        <h2 class="h5 mt-4">Historique (50 derniers)</h2>
+        <table class="table table-sm bg-white">
+            <thead><tr><th>Document</th><th>Emprunté</th><th>Rendu</th></tr></thead>
+            <tbody>
+            {% for l in history %}
+                <tr><td>{{ l.copy.edition.work.title }}</td><td>{{ l.loanedAt|date('d/m/Y') }}</td>
+                    <td>{{ l.returnedAt|date('d/m/Y') }}{% if l.daysLate(now) > 0 %} <span class="badge bg-warning text-dark">+{{ l.daysLate(now) }} j</span>{% endif %}</td></tr>
+            {% else %}
+                <tr><td colspan="3" class="text-muted">Pas encore d'historique.</td></tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    <div class="col-lg-5">
+        <h2 class="h5 mt-4">Pénalités</h2>
+        <table class="table table-sm bg-white">
+            <thead><tr><th>Date</th><th>Motif</th><th class="text-end">Montant</th><th>État</th></tr></thead>
+            <tbody>
+            {% for p in penalties %}
+                <tr><td>{{ p.createdAt|date('d/m/Y') }}</td><td>{{ p.reason.label }}</td>
+                    <td class="text-end">{{ (p.amountCents / 100)|number_format(2, ',', ' ') }} DH</td>
+                    <td>{% if p.paid %}Réglée{% else %}<span class="badge bg-danger">À régler</span>{% endif %}</td></tr>
+            {% else %}
+                <tr><td colspan="4" class="text-muted">Aucune pénalité.</td></tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

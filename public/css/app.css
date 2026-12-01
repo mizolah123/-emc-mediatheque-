@@ -1,0 +1,9 @@
+.site-nav { background: #1f3a5f !important; }
+.cover { width: 72px; height: 104px; object-fit: cover; border-radius: 4px; background: #e9ecef; display: flex; align-items: center; justify-content: center; font-size: 2rem; flex-shrink: 0; }
+.cover-lg { width: 160px; height: 230px; font-size: 4rem; }
+.work-card { border: 1px solid #e5e7eb; border-radius: 8px; padding: 12px; display: flex; gap: 14px; background: #fff; }
+.work-card:hover { box-shadow: 0 2px 8px rgba(0, 0, 0, .06); }
+.avail { font-size: .8rem; }
+.avail .ok { color: #15803d; font-weight: 600; }
+.avail .ko { color: #b45309; }
+body { background: #f7f8fa; }

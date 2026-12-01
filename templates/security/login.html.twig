@@ -1,0 +1,36 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}Connexion — {{ parent() }}{% endblock %}
+
+{% block body %}
+<div class="row justify-content-center">
+    <div class="col-md-5">
+        <div class="card shadow-sm"><div class="card-body p-4">
+            <h1 class="h4 mb-3">Connexion</h1>
+            {% if error %}
+                <div class="alert alert-danger">{{ error.messageKey|trans(error.messageData, 'security') }}</div>
+            {% endif %}
+            <form method="post" action="{{ path('app_login') }}">
+                <label class="form-label" for="username">Email</label>
+                <input type="email" value="{{ last_username }}" name="_username" id="username" class="form-control mb-3" autocomplete="email" required autofocus>
+                <label class="form-label" for="password">Mot de passe</label>
+                <input type="password" name="_password" id="password" class="form-control mb-3" autocomplete="current-password" required>
+                <input type="hidden" name="_csrf_token" value="{{ csrf_token('authenticate') }}">
+                <div class="form-check mb-3">
+                    <input type="checkbox" name="_remember_me" id="remember" class="form-check-input">
+                    <label for="remember" class="form-check-label">Rester connecté</label>
+                </div>
+                <button class="btn btn-primary w-100">Se connecter</button>
+            </form>
+        </div></div>
+        <div class="card mt-3"><div class="card-body small">
+            <strong>Comptes de démonstration</strong>
+            <ul class="mb-0">
+                <li>Administrateur : admin@mediatheque.test / admin123</li>
+                <li>Bibliothécaire : biblio@mediatheque.test / biblio123</li>
+                <li>Adhérent : adherent@mediatheque.test / adherent123</li>
+            </ul>
+        </div></div>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,59 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}{{ work.title }} — {{ parent() }}{% endblock %}
+
+{% block body %}
+<a href="{{ path('app_home') }}" class="small">← Retour au catalogue</a>
+
+<div class="d-flex gap-4 mt-3 flex-wrap">
+    {% include 'catalog/_cover.html.twig' with {url: work.coverUrl, type: work.type.value, large: true} %}
+    <div class="flex-grow-1">
+        <h1 class="h3">{{ work.title }}</h1>
+        <p class="text-muted">{{ work.type.label }}{% if work.firstPublishedYear %} · première parution {{ work.firstPublishedYear }}{% endif %}</p>
+        {% if work.contributions|length %}
+            <p>{% for c in work.contributions %}<span class="badge text-bg-light border me-1">{{ c.role.label }} : {{ c.contributor.name }}</span>{% endfor %}</p>
+        {% endif %}
+        {% if work.summary %}<p>{{ work.summary }}</p>{% endif %}
+    </div>
+</div>
+
+<h2 class="h5 mt-4">Éditions et disponibilité</h2>
+{% for edition in work.editions %}
+    <div class="card mb-3"><div class="card-body">
+        <div class="d-flex justify-content-between flex-wrap gap-3">
+            <div>
+                <strong>{{ edition.publisher ?? 'Éditeur inconnu' }}</strong>{% if edition.publishedYear %} ({{ edition.publishedYear }}){% endif %}
+                <div class="small text-muted">
+                    {% if edition.isbn %}ISBN {{ edition.isbn }} · {% endif %}
+                    {% if edition.language %}{{ edition.language }} · {% endif %}
+                    {% if edition.pageCount %}{{ edition.pageCount }} pages{% endif %}
+                </div>
+                {% for c in edition.contributions %}<div class="small">{{ c.role.label }} : {{ c.contributor.name }}</div>{% endfor %}
+                <ul class="small mt-2 mb-0">
+                    {% for siteName, a in availability[edition.id] ?? {} %}
+                        <li>{{ siteName }} : {{ a.available }} disponible(s) sur {{ a.total }}</li>
+                    {% else %}
+                        <li class="text-muted">Aucun exemplaire en circulation</li>
+                    {% endfor %}
+                </ul>
+            </div>
+            <div>
+                {% if is_granted('ROLE_MEMBER') %}
+                    <form method="post" action="{{ path('app_reserve', {id: edition.id}) }}" class="d-flex gap-2">
+                        <input type="hidden" name="_token" value="{{ csrf_token('reserve' ~ edition.id) }}">
+                        <select name="pickup_site" class="form-select form-select-sm">
+                            {% for s in sites %}
+                                <option value="{{ s.id }}" {{ app.user.member and app.user.member.homeSite.id == s.id ? 'selected' }}>Retrait à {{ s.name }}</option>
+                            {% endfor %}
+                        </select>
+                        <button class="btn btn-sm btn-primary text-nowrap">Réserver</button>
+                    </form>
+                    <div class="small text-muted mt-1">Un document de l'autre site vous sera acheminé.</div>
+                {% elseif not app.user %}
+                    <a href="{{ path('app_login') }}" class="btn btn-sm btn-outline-primary">Se connecter pour réserver</a>
+                {% endif %}
+            </div>
+        </div>
+    </div></div>
+{% endfor %}
+{% endblock %}

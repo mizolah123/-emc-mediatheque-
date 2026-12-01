@@ -1,0 +1,63 @@
+{% extends 'base.html.twig' %}
+
+{% block body %}
+<h1 class="h3 mb-3">Catalogue du réseau</h1>
+
+<form method="get" class="row g-2 mb-4">
+    <div class="col-md-5"><input type="search" name="q" value="{{ q }}" class="form-control" placeholder="Titre, auteur, traducteur, éditeur ou ISBN…" autofocus></div>
+    <div class="col-md-2">
+        <select name="type" class="form-select">
+            <option value="">Tous types</option>
+            {% for t in types %}<option value="{{ t.value }}" {{ type == t ? 'selected' }}>{{ t.label }}</option>{% endfor %}
+        </select>
+    </div>
+    <div class="col-md-3">
+        <select name="site" class="form-select">
+            <option value="">Tous les sites</option>
+            {% for s in sites %}<option value="{{ s.id }}" {{ siteId == s.id ? 'selected' }}>Disponible à {{ s.name }}</option>{% endfor %}
+        </select>
+    </div>
+    <div class="col-md-2"><button class="btn btn-primary w-100">Rechercher</button></div>
+</form>
+
+<p class="text-muted">{{ total }} résultat{{ total > 1 ? 's' }}</p>
+
+<div class="row g-3">
+    {% for work in works %}
+        <div class="col-lg-6">
+            <div class="work-card h-100">
+                {% include 'catalog/_cover.html.twig' with {url: work.coverUrl, type: work.type.value} %}
+                <div class="flex-grow-1">
+                    <a href="{{ path('app_work', {id: work.id}) }}" class="fw-bold text-decoration-none">{{ work.title }}</a>
+                    <div class="small text-muted">{{ work.type.label }}{% if work.creatorsLabel %} · {{ work.creatorsLabel }}{% endif %}{% if work.firstPublishedYear %} · {{ work.firstPublishedYear }}{% endif %}</div>
+                    <div class="avail mt-2">
+                        {% for edition in work.editions %}
+                            {% for siteName, a in availability[edition.id] ?? {} %}
+                                <div>{{ siteName }} :
+                                    {% if a.available > 0 %}<span class="ok">{{ a.available }} disponible{{ a.available > 1 ? 's' }}</span>
+                                    {% else %}<span class="ko">emprunté</span>{% endif %}
+                                    {% if work.editions|length > 1 %}<span class="text-muted">({{ edition.publisher }})</span>{% endif %}
+                                </div>
+                            {% endfor %}
+                        {% endfor %}
+                    </div>
+                </div>
+            </div>
+        </div>
+    {% else %}
+        <p>Aucun document ne correspond à votre recherche.</p>
+    {% endfor %}
+</div>
+
+{% if pages > 1 %}
+<nav class="mt-4"><ul class="pagination flex-wrap">
+    {% for p in 1..pages %}
+        {% if p == 1 or p == pages or (p - page)|abs <= 2 %}
+            <li class="page-item {{ p == page ? 'active' }}"><a class="page-link" href="{{ path('app_home', app.request.query.all|merge({page: p})) }}">{{ p }}</a></li>
+        {% elseif (p - page)|abs == 3 %}
+            <li class="page-item disabled"><span class="page-link">…</span></li>
+        {% endif %}
+    {% endfor %}
+</ul></nav>
+{% endif %}
+{% endblock %}

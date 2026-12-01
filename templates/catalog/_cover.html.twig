@@ -1,0 +1,6 @@
+{% set icons = {livre: '📕', bd: '💬', dvd: '📀'} %}
+{% if url %}
+    <img src="{{ url }}" alt="Couverture" class="cover {{ large|default(false) ? 'cover-lg' }}" loading="lazy">
+{% else %}
+    <div class="cover {{ large|default(false) ? 'cover-lg' }}">{{ icons[type] ?? '📘' }}</div>
+{% endif %}
