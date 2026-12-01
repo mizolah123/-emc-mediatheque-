@@ -3,11 +3,16 @@
 {% block title %}Mon espace — {{ parent() }}{% endblock %}
 
 {% block body %}
-<div class="member-header d-flex justify-content-between align-items-center flex-wrap gap-3">
+<div class="member-header d-flex justify-content-between align-items-center flex-wrap gap-3 fade-up">
     <div>
-        <h1 class="h3 mb-1">Bonjour {{ member.user.firstName }} 👋</h1>
-        <div class="muted">Carte <strong class="text-white">{{ member.cardNumber }}</strong> · formule {{ member.plan.name }}
-            · site {{ member.homeSite.name|replace({'Médiathèque ': ''}) }} · abonnement jusqu'au {{ member.subscriptionEndsAt|date('d/m/Y') }}</div>
+        <div class="eyebrow" style="color:#ffc59a">Mon espace lecteur</div>
+        <h1 class="h2 mb-1 mt-1">Bonjour {{ member.user.firstName }} 👋</h1>
+        <div>
+            <span class="card-badge">🪪 Carte {{ member.cardNumber }}</span>
+            <span class="card-badge">⭐ Formule {{ member.plan.name }}</span>
+            <span class="card-badge">📍 {{ member.homeSite.name|replace({'Médiathèque ': ''}) }}</span>
+            <span class="card-badge">📅 Jusqu'au {{ member.subscriptionEndsAt|date('d/m/Y') }}</span>
+        </div>
     </div>
     <a href="{{ path('app_home') }}" class="btn btn-accent">Parcourir le catalogue</a>
 </div>
@@ -16,15 +21,15 @@
     <div class="alert alert-danger mt-3">Vos emprunts sont suspendus : {{ debt|number_format(2, ',', ' ') }} DH de pénalités impayées. Vous pouvez les régler à l'accueil de votre médiathèque.</div>
 {% endif %}
 
-<div class="row g-3 mt-1">
-    <div class="col-6 col-lg-3"><div class="stat-tile">
-        <div class="v">{{ loans|length }}<span class="fs-6 text-muted">/{{ member.plan.maxLoans }}</span></div><div class="l">prêts en cours</div></div></div>
-    <div class="col-6 col-lg-3"><div class="stat-tile">
-        <div class="v">{{ reservations|length }}</div><div class="l">réservations actives</div></div></div>
-    <div class="col-6 col-lg-3"><div class="stat-tile">
-        <div class="v">{{ history|length }}</div><div class="l">documents déjà lus</div></div></div>
-    <div class="col-6 col-lg-3"><div class="stat-tile {{ debt > 0 ? 'alert-tile' }}">
-        <div class="v">{{ debt|number_format(2, ',', ' ') }}<span class="fs-6 text-muted"> DH</span></div><div class="l">pénalités à régler</div></div></div>
+<div class="row g-3 mt-2">
+    <div class="col-6 col-lg-3"><div class="stat-tile"><div class="ic">📚</div><div>
+        <div class="v">{{ loans|length }}<span class="fs-6 text-muted">/{{ member.plan.maxLoans }}</span></div><div class="l">prêts en cours</div></div></div></div>
+    <div class="col-6 col-lg-3"><div class="stat-tile"><div class="ic">⏳</div><div>
+        <div class="v">{{ reservations|length }}</div><div class="l">réservations actives</div></div></div></div>
+    <div class="col-6 col-lg-3"><div class="stat-tile"><div class="ic">✅</div><div>
+        <div class="v">{{ history|length }}</div><div class="l">documents déjà lus</div></div></div></div>
+    <div class="col-6 col-lg-3"><div class="stat-tile {{ debt > 0 ? 'alert-tile' }}"><div class="ic">💳</div><div>
+        <div class="v">{{ debt|number_format(2, ',', ' ') }}<span class="fs-6 text-muted"> DH</span></div><div class="l">pénalités à régler</div></div></div></div>
 </div>
 
 <div class="row g-4 mt-1">
@@ -36,20 +41,23 @@
                 <div class="loan-row">
                     <div class="mini-cover">{% include 'catalog/_cover.html.twig' with {work: l.copy.edition.work, showTag: false} %}</div>
                     <div class="grow">
-                        <a href="{{ path('app_work', {id: l.copy.edition.work.id}) }}" class="fw-semibold text-decoration-none">{{ l.copy.edition.work.title }}</a>
+                        <a href="{{ path('app_work', {id: l.copy.edition.work.id}) }}" class="name">{{ l.copy.edition.work.title }}</a>
                         <div class="due {{ late > 0 ? 'late' }}">
                             {% if late > 0 %}En retard de {{ late }} jour{{ late > 1 ? 's' }} · à rendre le {{ l.dueAt|date('d/m/Y') }}
                             {% else %}À rendre le {{ l.dueAt|date('d/m/Y') }}{% endif %}
                             {% if l.renewals > 0 %} · prolongé{% endif %}
                         </div>
+                        {% set span = max(1, (l.dueAt|date('U') - l.loanedAt|date('U'))) %}
+                        {% set elapsed = (now|date('U') - l.loanedAt|date('U')) %}
+                        <div class="progress-thin {{ late > 0 ? 'late' }}"><div style="width: {{ min(100, max(4, (elapsed / span * 100)|round)) }}%"></div></div>
                     </div>
                     <form method="post" action="{{ path('app_member_renew', {id: l.id}) }}">
                         <input type="hidden" name="_token" value="{{ csrf_token('renew' ~ l.id) }}">
-                        <button class="btn btn-sm btn-outline-secondary">Prolonger</button>
+                        <button class="btn btn-sm btn-soft">Prolonger</button>
                     </form>
                 </div>
             {% else %}
-                <div class="empty">Aucun prêt en cours. <a href="{{ path('app_home') }}">Trouver un document</a></div>
+                <div class="empty"><span class="big">📖</span>Aucun prêt en cours. <a href="{{ path('app_home') }}">Trouver un document</a></div>
             {% endfor %}
         </div>
     </div>
@@ -64,7 +72,7 @@
                         <div class="fw-semibold">{{ r.edition.work.title }}</div>
                         <div class="mt-1">
                             {% if r.status.value == 'a_retirer' %}<span class="pill pill-ok">À retirer avant le {{ r.expiresAt|date('d/m') }}</span>
-                            {% elseif r.status.value == 'en_transit' %}<span class="pill" style="background:#e3eef7;color:#1d5f8a">En route vers votre site</span>
+                            {% elseif r.status.value == 'en_transit' %}<span class="pill pill-info">En route vers votre site</span>
                             {% else %}<span class="pill pill-ko">En attente · n° {{ positions[r.id] }} dans la file</span>{% endif %}
                         </div>
                         <div class="small text-muted mt-1">Retrait : {{ r.pickupSite.name|replace({'Médiathèque ': ''}) }}</div>
@@ -75,7 +83,7 @@
                     </form>
                 </div>
             {% else %}
-                <div class="empty">Aucune réservation en cours.</div>
+                <div class="empty"><span class="big">🔖</span>Aucune réservation en cours.<br><a href="{{ path('app_home') }}">Réserver un document</a></div>
             {% endfor %}
         </div>
     </div>

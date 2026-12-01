@@ -1,47 +1,87 @@
 {% extends 'base.html.twig' %}
 
+{% set filtered = q or type or siteId %}
+
 {% block hero %}
-<section class="hero {{ q or type or siteId ? 'hero-compact' }}">
-    <div class="container">
-        <h1>Trouvez votre prochaine histoire.</h1>
-        <p class="lead">Livres, bandes dessinées et films de nos deux médiathèques, réunis dans un seul catalogue.
-            Réservez en ligne et retirez votre document dans le site de votre choix.</p>
-        <div class="hero-stats">
-            <div><strong>{{ stats.works }}</strong>œuvres</div>
-            <div><strong>{{ stats.copies }}</strong>exemplaires</div>
-            <div><strong>2</strong>médiathèques</div>
+<div class="container hero-wrap">
+    <section class="hero {{ filtered ? 'hero-compact' }}">
+        <div class="row align-items-center">
+            <div class="{{ filtered ? 'col-12' : 'col-lg-7' }}">
+                {% if filtered %}
+                    <h1>Catalogue</h1>
+                {% else %}
+                    <div class="eyebrow mb-2" style="color:#ffc59a">Réseau des médiathèques d'Agadir</div>
+                    <h1>Trouvez votre <span class="text-gradient">prochaine histoire.</span></h1>
+                    <p class="lead">Livres, BD et films de nos deux médiathèques, dans un seul catalogue. Réservez en ligne, retirez où vous voulez.</p>
+                {% endif %}
+
+                <form method="get" class="hero-search" role="search">
+                    <span class="ico">⌕</span>
+                    <input type="search" name="q" value="{{ q }}" placeholder="Titre, auteur, traducteur, éditeur ou ISBN…" aria-label="Rechercher" maxlength="100">
+                    {% if type %}<input type="hidden" name="type" value="{{ type.value }}">{% endif %}
+                    {% if siteId %}<input type="hidden" name="site" value="{{ siteId }}">{% endif %}
+                    <button class="btn btn-accent">Rechercher</button>
+                </form>
+
+                {% if not filtered %}
+                    <div class="hero-stats">
+                        <div><strong>{{ stats.works }}</strong>œuvres</div>
+                        <div><strong>{{ stats.copies }}</strong>exemplaires</div>
+                        <div><strong>2</strong>médiathèques</div>
+                    </div>
+                {% endif %}
+            </div>
+            {% if not filtered and featured|length >= 3 %}
+                <div class="col-lg-5 d-none d-lg-block">
+                    <div class="book-stack" aria-hidden="true">
+                        {% for f in featured|slice(0, 3) %}
+                            {% include 'catalog/_cover.html.twig' with {work: f.work, class: 'b' ~ loop.index} %}
+                        {% endfor %}
+                    </div>
+                </div>
+            {% endif %}
         </div>
-    </div>
-</section>
+    </section>
+</div>
 {% endblock %}
 
 {% block body %}
-<form method="get" class="search-panel mb-4">
-    <div class="row g-2">
-        <div class="col-lg-6 search-icon">
-            <input type="search" name="q" value="{{ q }}" class="form-control" placeholder="Titre, auteur, traducteur, éditeur ou ISBN…" aria-label="Rechercher">
-        </div>
-        <div class="col-6 col-lg-3">
-            <select name="site" class="form-select" aria-label="Disponibilité">
-                <option value="">Tous les sites</option>
-                {% for s in sites %}<option value="{{ s.id }}" {{ siteId == s.id ? 'selected' }}>Disponible à {{ s.name|replace({'Médiathèque ': ''}) }}</option>{% endfor %}
-            </select>
-        </div>
-        <div class="col-6 col-lg-3"><button class="btn btn-accent w-100">Rechercher</button></div>
+{% if featured %}
+    <div class="section-head">
+        <div><div class="eyebrow">Tendances</div><h2>Les plus empruntés cette année</h2></div>
     </div>
-    {% if type %}<input type="hidden" name="type" value="{{ type.value }}">{% endif %}
-</form>
+    <div class="rail">
+        {% for f in featured %}
+            <a class="rail-item" href="{{ path('app_work', {id: f.work.id}) }}">
+                {% include 'catalog/_cover.html.twig' with {work: f.work} %}
+                <div class="t"><span class="rank">{{ loop.index }}</span>{{ f.work.title }}</div>
+                <div class="s">{{ f.loans }} prêts</div>
+            </a>
+        {% endfor %}
+    </div>
+{% endif %}
 
-<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+<div class="toolbar">
     <div class="chips">
         {% set base = app.request.query.all|merge({page: 1}) %}
         <a class="chip {{ type is null ? 'active' }}" href="{{ path('app_home', base|merge({type: null})) }}">Tout</a>
+        {% set icons = {livre: '📕', bd: '💬', dvd: '🎬'} %}
         {% for t in types %}
-            <a class="chip {{ type == t ? 'active' }}" href="{{ path('app_home', base|merge({type: t.value})) }}">{{ t.label }}</a>
+            <a class="chip {{ type == t ? 'active' }}" href="{{ path('app_home', base|merge({type: t.value})) }}">{{ icons[t.value] }} {{ t.label }}</a>
         {% endfor %}
+        <form method="get" class="d-inline">
+            {% if q %}<input type="hidden" name="q" value="{{ q }}">{% endif %}
+            {% if type %}<input type="hidden" name="type" value="{{ type.value }}">{% endif %}
+            <select name="site" class="form-select select-pill" onchange="this.form.submit()" aria-label="Disponibilité par site">
+                <option value="">📍 Tous les sites</option>
+                {% for s in sites %}<option value="{{ s.id }}" {{ siteId == s.id ? 'selected' }}>Disponible à {{ s.name|replace({'Médiathèque ': ''}) }}</option>{% endfor %}
+            </select>
+            <noscript><button class="btn btn-sm btn-outline">OK</button></noscript>
+        </form>
     </div>
-    <div class="text-muted small">
-        {{ total }} résultat{{ total > 1 ? 's' }}{% if q %} pour « <strong>{{ q }}</strong> »{% endif %}
+    <div class="result-count">
+        <strong>{{ total }}</strong> résultat{{ total > 1 ? 's' }}{% if q %} pour « {{ q }} »{% endif %}
+        {% if filtered %} · <a href="{{ path('app_home') }}">Effacer les filtres</a>{% endif %}
     </div>
 </div>
 
@@ -49,7 +89,8 @@
     <div class="panel text-center py-5">
         <div style="font-size:3rem">🔎</div>
         <h2 class="h4 mt-2">Aucun document ne correspond à votre recherche</h2>
-        <p class="text-muted">Essayez un autre mot-clé, ou <a href="{{ path('app_home') }}">parcourez tout le catalogue</a>.</p>
+        <p class="text-muted mb-3">Vérifiez l'orthographe ou essayez un autre mot-clé.</p>
+        <a href="{{ path('app_home') }}" class="btn btn-soft">Voir tout le catalogue</a>
     </div>
 {% else %}
 <div class="doc-grid">
@@ -61,7 +102,7 @@
                 {% set perSite = perSite|merge({(siteName): {available: prev.available + a.available, total: prev.total + a.total}}) %}
             {% endfor %}
         {% endfor %}
-        <a class="doc-card" href="{{ path('app_work', {id: work.id}) }}">
+        <a class="doc-card" href="{{ path('app_work', {id: work.id}) }}" style="animation-delay: {{ (loop.index0 % 10) * 30 }}ms">
             {% include 'catalog/_cover.html.twig' with {work: work} %}
             <div class="body">
                 <div class="title">{{ work.title }}</div>
@@ -82,8 +123,8 @@
 {% endif %}
 
 {% if pages > 1 %}
-<nav class="mt-5 d-flex justify-content-center"><ul class="pagination flex-wrap">
-    {% if page > 1 %}<li class="page-item"><a class="page-link" href="{{ path('app_home', app.request.query.all|merge({page: page - 1})) }}">‹</a></li>{% endif %}
+<nav class="mt-5 d-flex justify-content-center" aria-label="Pagination"><ul class="pagination flex-wrap">
+    {% if page > 1 %}<li class="page-item"><a class="page-link" href="{{ path('app_home', app.request.query.all|merge({page: page - 1})) }}" aria-label="Précédent">‹</a></li>{% endif %}
     {% for p in 1..pages %}
         {% if p == 1 or p == pages or (p - page)|abs <= 2 %}
             <li class="page-item {{ p == page ? 'active' }}"><a class="page-link" href="{{ path('app_home', app.request.query.all|merge({page: p})) }}">{{ p }}</a></li>
@@ -91,7 +132,7 @@
             <li class="page-item disabled"><span class="page-link">…</span></li>
         {% endif %}
     {% endfor %}
-    {% if page < pages %}<li class="page-item"><a class="page-link" href="{{ path('app_home', app.request.query.all|merge({page: page + 1})) }}">›</a></li>{% endif %}
+    {% if page < pages %}<li class="page-item"><a class="page-link" href="{{ path('app_home', app.request.query.all|merge({page: page + 1})) }}" aria-label="Suivant">›</a></li>{% endif %}
 </ul></nav>
 {% endif %}
 {% endblock %}

@@ -14,9 +14,9 @@
 </head>
 <body>
 {% set route = app.request.attributes.get('_route') %}
-<nav class="navbar navbar-expand-md navbar-dark site-nav py-2">
+<nav class="navbar navbar-expand-md site-nav py-2">
     <div class="container">
-        <a class="navbar-brand" href="{{ path('app_home') }}">Médiathèques <span>d'Agadir</span></a>
+        <a class="navbar-brand" href="{{ path('app_home') }}"><span class="brand-mark">📚</span><span class="brand-name">Médiathèques<i>.</i></span></a>
         <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#nav" aria-label="Menu">
             <span class="navbar-toggler-icon"></span>
         </button>
@@ -36,7 +36,7 @@
                         <span class="avatar">{{ app.user.firstName|first|upper }}{{ app.user.lastName|first|upper }}</span>
                         <span class="d-none d-lg-inline">{{ app.user.fullName }}</span>
                     </span>
-                    <a class="btn btn-sm btn-ghost" href="{{ path('app_logout') }}">Déconnexion</a>
+                    <a class="btn btn-sm btn-outline" href="{{ path('app_logout') }}">Déconnexion</a>
                 {% else %}
                     <a class="btn btn-sm btn-accent px-3" href="{{ path('app_login') }}">Se connecter</a>
                 {% endif %}
@@ -61,7 +61,7 @@
     <div class="container">
         <div class="row g-4">
             <div class="col-md-5">
-                <h3 class="serif">Médiathèques d'Agadir</h3>
+                <h3 class="serif d-flex align-items-center gap-2"><span class="brand-mark">📚</span> Médiathèques d'Agadir</h3>
                 <p class="mb-0">Un réseau, deux sites, un seul catalogue. Réservez un document dans l'une ou l'autre médiathèque : nous l'acheminons vers celle de votre choix.</p>
             </div>
             <div class="col-md-4">

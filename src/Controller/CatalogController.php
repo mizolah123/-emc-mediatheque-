@@ -11,6 +11,7 @@ use App\Repository\CopyRepository;
 use App\Repository\EditionRepository;
 use App\Repository\SiteRepository;
 use App\Repository\WorkRepository;
+use App\Service\StatisticsService;
 use App\Service\ReservationService;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\Request;
@@ -29,6 +30,7 @@ class CatalogController extends AbstractController
         private readonly WorkRepository $works,
         private readonly CopyRepository $copies,
         private readonly SiteRepository $sites,
+        private readonly StatisticsService $statistics,
     ) {
     }
 
@@ -54,6 +56,21 @@ class CatalogController extends AbstractController
         }
         $works = iterator_to_array($results);
 
+        // Accueil sans filtre : mise en avant des documents les plus empruntés (12 derniers mois).
+        $featured = [];
+        if ($q === '' && $type === null && $siteId === null && $page === 1) {
+            $top = $this->statistics->mostBorrowed(10);
+            $byId = [];
+            foreach ($this->works->findBy(['id' => array_column($top, 'id')]) as $w) {
+                $byId[$w->getId()] = $w;
+            }
+            foreach ($top as $row) {
+                if (isset($byId[$row['id']])) {
+                    $featured[] = ['work' => $byId[$row['id']], 'loans' => $row['loans']];
+                }
+            }
+        }
+
         $editionIds = [];
         foreach ($works as $w) {
             foreach ($w->getEditions() as $e) {
@@ -63,6 +80,7 @@ class CatalogController extends AbstractController
 
         return $this->render('catalog/index.html.twig', [
             'works' => $works,
+            'featured' => $featured,
             'availability' => $this->copies->availabilityByEdition($editionIds),
             'total' => $total,
             'page' => $page,
