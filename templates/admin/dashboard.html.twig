@@ -1,0 +1,86 @@
+{% extends '@EasyAdmin/page/content.html.twig' %}
+
+{% block content_title %}Tableau de bord du réseau{% endblock %}
+
+{% block main %}
+<div class="kpi-grid">
+    {% set cards = [
+        ['Œuvres au catalogue', kpi.works, 'fa-book'],
+        ['Exemplaires en circulation', kpi.copies, 'fa-barcode'],
+        ['Adhérents actifs', kpi.activeMembers, 'fa-id-card'],
+        ['Prêts en cours', kpi.openLoans, 'fa-right-left'],
+        ['Prêts en retard', kpi.overdueLoans, 'fa-triangle-exclamation'],
+        ['Réservations en attente', kpi.waitingReservations, 'fa-clock'],
+        ['À retirer (mises de côté)', kpi.readyReservations, 'fa-box'],
+        ['Transferts en cours', kpi.transfersInProgress, 'fa-truck'],
+        ['Pénalités impayées', kpi.unpaidPenalties|number_format(2, ',', ' ') ~ ' DH', 'fa-coins'],
+        ['Prêts sur 12 mois', kpi.loans12m, 'fa-chart-line'],
+    ] %}
+    {% for c in cards %}
+        <div class="kpi">
+            <i class="fa {{ c[2] }}"></i>
+            <div class="kpi-value">{{ c[1] }}</div>
+            <div class="kpi-label">{{ c[0] }}</div>
+        </div>
+    {% endfor %}
+</div>
+
+<div class="row mt-4">
+    <div class="col-lg-6">
+        <h3 class="stat-title">Taux de rotation (12 derniers mois)</h3>
+        <p class="text-muted small">Nombre de prêts ÷ nombre d'exemplaires en circulation.</p>
+        <table class="table table-sm">
+            <thead><tr><th>Type</th><th class="text-end">Exemplaires</th><th class="text-end">Prêts</th><th class="text-end">Rotation</th></tr></thead>
+            <tbody>
+            {% for r in rotation %}
+                <tr {% if loop.last %}class="fw-bold"{% endif %}>
+                    <td>{{ r.type }}</td><td class="text-end">{{ r.copies }}</td><td class="text-end">{{ r.loans }}</td>
+                    <td class="text-end">{{ r.rotation|number_format(2, ',', ' ') }}</td>
+                </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+
+        <h3 class="stat-title mt-4">Prêts par mois</h3>
+        {% set maxMonth = max(monthly|map(m => m.loans)|merge([1])) %}
+        <div class="bars">
+            {% for m in monthly %}
+                <div class="bar" title="{{ m.month }} : {{ m.loans }} prêts">
+                    <div class="bar-fill" style="height: {{ (m.loans / maxMonth * 100)|round }}%"></div>
+                    <span>{{ m.month|slice(5, 2) }}</span>
+                </div>
+            {% endfor %}
+        </div>
+
+        <h3 class="stat-title mt-4">Prêts par site (12 mois)</h3>
+        <ul class="list-unstyled">
+            {% for s in bySite %}<li><strong>{{ s.site }}</strong> : {{ s.loans }} prêts</li>{% endfor %}
+        </ul>
+    </div>
+
+    <div class="col-lg-6">
+        <h3 class="stat-title">Documents les plus empruntés (12 mois)</h3>
+        <table class="table table-sm">
+            <thead><tr><th>#</th><th>Titre</th><th>Type</th><th class="text-end">Prêts</th></tr></thead>
+            <tbody>
+            {% for w in top %}
+                <tr><td>{{ loop.index }}</td><td><a href="{{ path('app_work', {id: w.id}) }}">{{ w.title }}</a></td><td>{{ w.type }}</td><td class="text-end">{{ w.loans }}</td></tr>
+            {% endfor %}
+            </tbody>
+        </table>
+
+        <h3 class="stat-title mt-4">Documents jamais empruntés <span class="badge bg-secondary">{{ neverCount }}</span></h3>
+        <p class="text-muted small">Les plus anciennement acquis : candidats au désherbage ou à la mise en valeur.</p>
+        <table class="table table-sm">
+            <thead><tr><th>Titre</th><th>Type</th><th class="text-end">Exemplaires</th><th>Acquis le</th></tr></thead>
+            <tbody>
+            {% for w in never %}
+                <tr><td><a href="{{ path('app_work', {id: w.id}) }}">{{ w.title }}</a></td><td>{{ w.type }}</td><td class="text-end">{{ w.copies }}</td><td>{{ w.acquired|date('d/m/Y') }}</td></tr>
+            {% else %}
+                <tr><td colspan="4" class="text-muted">Tous les documents ont circulé.</td></tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

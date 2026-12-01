@@ -1,0 +1,7 @@
+<ul class="mb-0 ps-3">
+    {% for item in field.value %}
+        <li>{{ item }}</li>
+    {% else %}
+        <li class="text-muted">Aucune</li>
+    {% endfor %}
+</ul>
