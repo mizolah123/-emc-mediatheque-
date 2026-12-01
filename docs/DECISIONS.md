@@ -62,7 +62,65 @@ Cela évite les champs texte « auteurs » non exploitables et permet la recherc
 
 ---
 
-## Hypothèses métier (à affiner en S2)
+## Hypothèses métier (prises le 1er décembre, implémentées et testées)
 - Les réservations portent sur une **édition** : l'adhérent réserve « ce » document, pas n'importe quelle traduction.
 - Les pénalités de retard sont calculées par jour et par document, avec un plafond. Au-delà d'un seuil de pénalités impayées, l'adhérent ne peut plus emprunter.
 - Exemplaire perdu : pénalité égale au prix de remplacement. Exemplaire abîmé : montant fixé par le bibliothécaire.
+
+---
+
+## 2026-12-01 — Règles métier retenues (niveau 2)
+
+Paramètres dans `config/services.yaml` (classe `LibraryPolicy`) :
+
+| Règle | Valeur | Justification |
+|---|---|---|
+| Pénalité de retard | 1 DH / jour / document | Simple à expliquer au guichet. |
+| Plafond par prêt | 30 DH | Un oubli ne doit pas coûter plus que le document. |
+| Blocage | ≥ 50 DH impayés | Bloque prêts **et** réservations, sans bloquer les retours ni l'accès à l'espace adhérent. |
+| Mise de côté | 7 jours | Voir question 3. |
+| Le jour de l'échéance | encore à l'heure | Échéance fixée à 23:59:59 ; le retard se compte en jours calendaires. |
+
+Formules de démonstration : Découverte (3 prêts, 14 j, 0 prolongation), Standard (5, 21 j, 1), Famille (10, 28 j, 2).
+
+**Prêt refusé si** : abonnement expiré · blocage par pénalités · quota de la formule atteint · exemplaire absent du site du guichet · exemplaire non disponible · exemplaire mis de côté pour un autre adhérent.
+
+**Prolongation refusée si** : prêt en retard · nombre maximal de prolongations atteint · **au moins une réservation en attente** sur l'édition (exigence de l'énoncé). La prolongation repart de l'échéance (et non d'aujourd'hui), pour ne pas récompenser une prolongation tardive.
+
+**Réservation refusée si** : abonnement expiré · blocage · réservation active sur la même édition · document déjà en prêt chez l'adhérent · aucun exemplaire en circulation · nombre de réservations actives ≥ quota de prêts de la formule.
+
+**Retour** : pénalité de retard calculée automatiquement → l'exemplaire va au 1er de la file (mise de côté si le site de retrait est celui du retour, sinon transfert) → sinon il rentre à son site propriétaire (transfert) ou redevient disponible.
+
+**Invariant** : un exemplaire disponible ne coexiste jamais avec une réservation en attente sur la même édition. Une réservation prend immédiatement un exemplaire libre, et un exemplaire libéré sert immédiatement la file. Les données de démo sont vérifiées contre cet invariant (requête SQL dans l'historique de travail).
+
+**Exemplaire « abîmé »** : il sort de la circulation (état `abime`) jusqu'à décision du bibliothécaire (réparation ou retrait). Les réservations restent servies par les autres exemplaires.
+
+**Expiration des mises de côté** : bouton « Expirer les mises de côté échues » dans le back-office. En production, la même méthode serait appelée par une tâche planifiée (cron + commande Symfony).
+
+## 2026-12-01 — Choix techniques
+
+- **États des exemplaires non modifiables en CRUD.** Le champ « état » est en lecture seule dans le back-office. Les prêts, réservations et transferts ne se créent pas en CRUD libre : tout passe par les services (banque de prêt, actions métier en POST avec confirmation). Sinon EasyAdmin permettrait de contourner les règles.
+- **Concurrence** : verrou pessimiste sur l'exemplaire (prêt, retour) et sur l'édition (réservation), dans une transaction. Deux guichets ne peuvent pas prêter le même exemplaire, et l'ordre de la file reste juste.
+- **`App\Service\Transaction` plutôt que `EntityManager::wrapInTransaction()`.** Cette méthode ferme l'EntityManager à la moindre exception. Un refus métier est un cas normal : au guichet, un code-barres refusé ne doit pas faire échouer les suivants. Bug détecté par un test le 1er décembre, puis corrigé.
+- **Statistiques en SQL agrégé** (DBAL) plutôt qu'en hydratant des milliers d'entités.
+- **Taux de rotation** = prêts sur 12 mois ÷ exemplaires en circulation, par type de document.
+- **Tests sur une vraie base MySQL** (pas SQLite), parce que les verrous `FOR UPDATE` et les types diffèrent. Chaque test tourne dans une transaction annulée (DAMA) avec une horloge figée (`MockClock`), ce qui rend les tests de délais déterministes.
+
+## 2026-12-01 — Open Library (niveau 4)
+
+- API utilisée : `GET /api/books?bibkeys=ISBN:…&format=json&jscmd=data`. **Un seul appel HTTP par lot de 20 ISBN**, ce qui reste respectueux du service gratuit. Un `User-Agent` explicite est envoyé, comme Open Library le demande.
+- Les ISBN sont validés (clé de contrôle) et stockés en **ISBN-13**. Un ISBN-10 saisi est converti.
+- **Même œuvre** : un ISBN importé dont le titre et un auteur correspondent à une œuvre existante devient une nouvelle édition de cette œuvre (cohérent avec la question 1).
+- Les auteurs Open Library sont rapprochés par clé Open Library (`OL…A`), puis par nom, pour éviter les doublons de contributeurs.
+- Open Library indisponible : message clair, et la saisie manuelle reste possible.
+- Une valeur **absente** d'Open Library n'est jamais proposée comme « écart » : on ne propose pas d'effacer une donnée du catalogue.
+
+## 2026-12-01 — Incident et garde-fou
+
+Le premier lancement de PHPUnit s'est exécuté en environnement `dev`, parce que la variable `APP_ENV=dev` exportée par Docker était prioritaire. Le trait `ResetDatabase` a vidé la base de développement. Données de démo rechargées en une commande (`app:demo:load-if-empty`). Deux corrections : `phpunit.dist.xml` force aussi `<env APP_ENV=test>`, et `tests/bootstrap.php` refuse de démarrer hors environnement `test`.
+
+## Ce que je ferais ensuite
+- Commande planifiée pour expirer les mises de côté et envoyer des rappels (retards, document disponible) par email (Symfony Mailer + Messenger).
+- Paiement des pénalités en ligne, et historique d'encaissement par bibliothécaire.
+- Inventaire par lot (douchette), retrait d'exemplaires abîmés.
+- Recherche plein texte (index FULLTEXT MySQL ou Meilisearch).
