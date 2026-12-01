@@ -7,6 +7,11 @@
 # Put parameters here that don't need to change on each machine where the app is deployed
 # https://symfony.com/doc/current/best_practices.html#use-parameters-for-application-configuration
 parameters:
+    # Règles métier du réseau (montants en centimes de dirham)
+    app.late_fee_per_day_cents: 100     # 1 DH par jour et par document
+    app.late_fee_cap_cents: 3000        # plafonné à 30 DH par prêt
+    app.hold_days: 7                    # mise de côté d'une réservation
+    app.blocking_debt_cents: 5000       # blocage au-delà de 50 DH impayés
 
 services:
     # default configuration for services in *this* file
