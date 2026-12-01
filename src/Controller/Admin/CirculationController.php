@@ -5,6 +5,7 @@ namespace App\Controller\Admin;
 use App\Entity\Edition;
 use App\Entity\Site;
 use App\Exception\BusinessRuleException;
+use App\Http\Param;
 use App\Repository\CopyRepository;
 use App\Repository\EditionRepository;
 use App\Repository\LoanRepository;
@@ -51,17 +52,17 @@ class CirculationController extends AbstractController
         $session->set('desk_site', $site->getId());
 
         if ($request->isMethod('POST')) {
-            if (!$this->isCsrfTokenValid('circulation', (string) $request->request->get('_token'))) {
+            if (!$this->isCsrfTokenValid('circulation', Param::string($request->request, '_token'))) {
                 $this->addFlash('danger', 'Jeton de sécurité invalide, veuillez réessayer.');
             } else {
                 $this->handle($request, $site);
             }
 
-            return $this->redirectToRoute('admin_circulation', array_filter(['card' => $request->request->get('card')]));
+            return $this->redirectToRoute('admin_circulation', array_filter(['card' => Param::string($request->request, 'card', 20)]));
         }
 
         $member = null;
-        $card = trim((string) $request->query->get('card', ''));
+        $card = Param::string($request->query, 'card', 20);
         if ($card !== '') {
             $member = $this->members->findOneBy(['cardNumber' => strtoupper($card)]);
             if ($member === null) {
@@ -84,11 +85,11 @@ class CirculationController extends AbstractController
     {
         $r = $request->request;
         try {
-            match ($r->get('op')) {
-                'checkout' => $this->checkout(strtoupper(trim((string) $r->get('card'))), (string) $r->get('barcodes'), $site),
-                'return' => $this->doReturn((string) $r->get('barcode'), $site, (float) $r->get('damage', 0), $r->get('damage_note')),
-                'reserve' => $this->reserve(strtoupper(trim((string) $r->get('card'))), (string) $r->get('isbn'), $site),
-                'transfer' => $this->transfer((string) $r->get('barcode'), (int) $r->get('to_site')),
+            match (Param::string($r, 'op')) {
+                'checkout' => $this->checkout(strtoupper(Param::string($r, 'card', 20)), Param::string($r, 'barcodes', 2000), $site),
+                'return' => $this->doReturn(Param::string($r, 'barcode', 40), $site, self::amountCents(Param::string($r, 'damage', 20)), Param::string($r, 'damage_note') ?: null),
+                'reserve' => $this->reserve(strtoupper(Param::string($r, 'card', 20)), Param::string($r, 'isbn', 40), $site),
+                'transfer' => $this->transfer(Param::string($r, 'barcode', 40), Param::int($r, 'to_site', 1) ?? 0),
                 default => throw new BusinessRuleException('Opération inconnue.'),
             };
         } catch (BusinessRuleException $e) {
@@ -114,13 +115,13 @@ class CirculationController extends AbstractController
         }
     }
 
-    private function doReturn(string $barcode, Site $site, float $damage, ?string $note): void
+    private function doReturn(string $barcode, Site $site, int $damageCents, ?string $note): void
     {
         $barcode = strtoupper(trim($barcode));
         $loan = $this->loanRepo->findOpenForCopyBarcode($barcode)
             ?? throw new BusinessRuleException(sprintf('Aucun prêt en cours pour l\'exemplaire %s.', $barcode));
         $late = $loan->getDaysLate(new \DateTimeImmutable());
-        $this->loans->return($loan, $site, (int) round($damage * 100), $note ?: null);
+        $this->loans->return($loan, $site, $damageCents, $note);
 
         $copy = $loan->getCopy();
         $msg = sprintf('Retour de %s enregistré', $copy);
@@ -140,8 +141,10 @@ class CirculationController extends AbstractController
     {
         $member = $this->members->findOneBy(['cardNumber' => $card])
             ?? throw new BusinessRuleException(sprintf('Carte %s inconnue.', $card));
-        $edition = $this->editions->findOneBy(['isbn' => Edition::normalizeIsbn($isbnOrId)])
-            ?? (ctype_digit(trim($isbnOrId)) ? $this->editions->find((int) $isbnOrId) : null)
+        // Attention : findOneBy(['isbn' => null]) renverrait n'importe quelle édition sans ISBN (DVD).
+        $isbn = Edition::normalizeIsbn($isbnOrId);
+        $edition = ($isbn !== null ? $this->editions->findOneBy(['isbn' => $isbn]) : null)
+            ?? (ctype_digit($isbnOrId) && strlen($isbnOrId) < 10 ? $this->editions->find((int) $isbnOrId) : null)
             ?? throw new BusinessRuleException('Édition introuvable (ISBN ou identifiant).');
 
         $reservation = $this->reservations->reserve($member, $edition, $site);
@@ -162,9 +165,26 @@ class CirculationController extends AbstractController
 
     private function resolveSite(Request $request): Site
     {
-        $id = $request->query->getInt('site') ?: $request->request->getInt('site') ?: $request->getSession()->get('desk_site');
+        $id = Param::int($request->query, 'site', 1) ?? Param::int($request->request, 'site', 1) ?? $request->getSession()->get('desk_site');
         $site = $id ? $this->sites->find($id) : null;
 
         return $site ?? $this->sites->findOneBy([], ['id' => 'ASC']);
+    }
+
+    /**
+     * Montant saisi au guichet (« 12,50 », « 12.5 », « 40 ») en centimes.
+     * Vide → 0 (pas de dégradation). Négatif, non numérique ou > 10 000 DH → refusé.
+     */
+    public static function amountCents(string $input): int
+    {
+        $input = str_replace([' ', ','], ['', '.'], $input);
+        if ($input === '') {
+            return 0;
+        }
+        if (!preg_match('/^\d+(\.\d{1,2})?$/', $input) || (float) $input > 10000) {
+            throw new BusinessRuleException('Montant de dégradation invalide (ex. 40 ou 12,50 ; maximum 10 000 DH).');
+        }
+
+        return (int) round((float) $input * 100);
     }
 }

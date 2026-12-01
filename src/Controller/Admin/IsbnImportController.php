@@ -3,6 +3,7 @@
 namespace App\Controller\Admin;
 
 use App\Enum\DocumentType;
+use App\Http\Param;
 use App\OpenLibrary\OpenLibraryUnavailableException;
 use App\Repository\EditionRepository;
 use App\Repository\SiteRepository;
@@ -32,15 +33,15 @@ class IsbnImportController extends AbstractController
     public function index(Request $request): Response
     {
         $view = ['sites' => $this->sites->findBy([], ['name' => 'ASC']), 'types' => DocumentType::cases(),
-            'lookup' => null, 'form' => null, 'report' => null, 'error' => null, 'isbn' => $request->query->getString('isbn')];
+            'lookup' => null, 'form' => null, 'report' => null, 'error' => null, 'isbn' => Param::string($request->query, 'isbn', 40)];
 
         try {
             if ($request->isMethod('POST')) {
-                if (!$this->isCsrfTokenValid('isbn_import', $request->request->getString('_token'))) {
+                if (!$this->isCsrfTokenValid('isbn_import', Param::string($request->request, '_token'))) {
                     throw new \InvalidArgumentException('Jeton de sécurité invalide.');
                 }
 
-                return match ($request->request->getString('op')) {
+                return match (Param::string($request->request, 'op')) {
                     'create' => $this->createOne($request),
                     'apply' => $this->applyDiffs($request),
                     'batch' => $this->render('admin/isbn_import.html.twig', ['report' => $this->batch($request)] + $view),
@@ -69,20 +70,20 @@ class IsbnImportController extends AbstractController
     private function createOne(Request $request): Response
     {
         $r = $request->request;
-        $site = $this->sites->find($r->getInt('site')) ?? throw new \InvalidArgumentException('Site inconnu.');
-        $keys = json_decode($r->getString('authorKeys', '{}'), true) ?: [];
+        $site = $this->sites->find(Param::int($r, 'site', 1) ?? 0) ?? throw new \InvalidArgumentException('Site inconnu.');
+        $keys = json_decode(Param::string($r, 'authorKeys', 5000) ?: '{}', true) ?: [];
 
         $edition = $this->import->create([
-            'isbn' => $r->getString('isbn'),
-            'title' => $r->getString('title'),
-            'authors' => $r->getString('authors'),
-            'publisher' => $r->getString('publisher') ?: null,
-            'publishedYear' => $r->getInt('publishedYear') ?: null,
-            'pageCount' => $r->getInt('pageCount') ?: null,
-            'coverUrl' => $r->getString('coverUrl') ?: null,
-            'type' => $r->getString('type'),
+            'isbn' => Param::string($r, 'isbn', 40),
+            'title' => Param::string($r, 'title', 255),
+            'authors' => Param::string($r, 'authors', 2000),
+            'publisher' => Param::string($r, 'publisher', 255) ?: null,
+            'publishedYear' => Param::int($r, 'publishedYear', 1400, 2100),
+            'pageCount' => Param::int($r, 'pageCount', 1, 100000),
+            'coverUrl' => preg_match('#^https?://#i', Param::string($r, 'coverUrl', 500)) ? Param::string($r, 'coverUrl', 500) : null,
+            'type' => Param::string($r, 'type'),
             'authorKeys' => is_array($keys) ? $keys : [],
-        ], $site, max(0, min(20, $r->getInt('copies', 1))));
+        ], $site, Param::int($r, 'copies', 0, 20) ?? 1);
 
         $this->addFlash('success', sprintf('Fiche « %s » créée avec %d exemplaire(s).', $edition->getWork()->getTitle(), $edition->getCopies()->count()));
 
@@ -91,8 +92,9 @@ class IsbnImportController extends AbstractController
 
     private function applyDiffs(Request $request): Response
     {
-        $edition = $this->editions->find($request->request->getInt('edition')) ?? throw new \InvalidArgumentException('Édition inconnue.');
-        $fields = array_keys($request->request->all('apply'));
+        $edition = $this->editions->find(Param::int($request->request, 'edition', 1) ?? 0) ?? throw new \InvalidArgumentException('Édition inconnue.');
+        $apply = $request->request->all()['apply'] ?? [];
+        $fields = is_array($apply) ? array_map('strval', array_keys($apply)) : [];
         if ($fields === []) {
             $this->addFlash('info', 'Aucun champ sélectionné : le catalogue est inchangé.');
         } else {
@@ -111,13 +113,13 @@ class IsbnImportController extends AbstractController
     private function batch(Request $request): array
     {
         $r = $request->request;
-        $isbns = preg_split('/[\s,;]+/', $r->getString('isbns'), -1, PREG_SPLIT_NO_EMPTY);
+        $isbns = preg_split('/[\s,;]+/', Param::string($r, 'isbns', 5000), -1, PREG_SPLIT_NO_EMPTY);
         if (count($isbns) > self::MAX_BATCH) {
             throw new \InvalidArgumentException(sprintf('Lot limité à %d ISBN.', self::MAX_BATCH));
         }
-        $site = $this->sites->find($r->getInt('site')) ?? throw new \InvalidArgumentException('Site inconnu.');
-        $type = DocumentType::tryFrom($r->getString('type')) ?? DocumentType::Book;
+        $site = $this->sites->find(Param::int($r, 'site', 1) ?? 0) ?? throw new \InvalidArgumentException('Site inconnu.');
+        $type = DocumentType::tryFrom(Param::string($r, 'type')) ?? DocumentType::Book;
 
-        return $this->import->importBatch($isbns, $site, max(0, min(20, $r->getInt('copies', 1))), $type);
+        return $this->import->importBatch($isbns, $site, Param::int($r, 'copies', 0, 20) ?? 1, $type);
     }
 }
