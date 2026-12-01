@@ -6,6 +6,7 @@ use App\Entity\User;
 use App\Entity\Work;
 use App\Enum\DocumentType;
 use App\Exception\BusinessRuleException;
+use App\Http\Param;
 use App\Repository\CopyRepository;
 use App\Repository\EditionRepository;
 use App\Repository\SiteRepository;
@@ -34,13 +35,23 @@ class CatalogController extends AbstractController
     #[Route('/', name: 'app_home')]
     public function index(Request $request): Response
     {
-        $q = $request->query->getString('q');
-        $type = DocumentType::tryFrom($request->query->getString('type'));
-        $siteId = $request->query->getInt('site') ?: null;
-        $page = max(1, $request->query->getInt('page', 1));
+        // Paramètres tolérants : « ?site= », « ?page=abc » ou « ?q[]=x » sont ignorés au lieu de provoquer une erreur 400.
+        $q = Param::string($request->query, 'q', 100);
+        $type = DocumentType::tryFrom(Param::string($request->query, 'type'));
+        $siteId = Param::int($request->query, 'site', 1);
+        if ($siteId !== null && $this->sites->find($siteId) === null) {
+            $siteId = null;
+        }
+        $page = Param::int($request->query, 'page', 1) ?? 1;
 
         $results = $this->works->search($q, $type, $siteId, $page, self::PER_PAGE);
         $total = count($results);
+        $pages = (int) max(1, ceil($total / self::PER_PAGE));
+        if ($page > $pages) {
+            // Page au-delà de la dernière (lien obsolète, saisie manuelle) : on affiche la dernière.
+            $page = $pages;
+            $results = $this->works->search($q, $type, $siteId, $page, self::PER_PAGE);
+        }
         $works = iterator_to_array($results);
 
         $editionIds = [];
@@ -55,7 +66,7 @@ class CatalogController extends AbstractController
             'availability' => $this->copies->availabilityByEdition($editionIds),
             'total' => $total,
             'page' => $page,
-            'pages' => (int) max(1, ceil($total / self::PER_PAGE)),
+            'pages' => $pages,
             'q' => $q,
             'type' => $type,
             'types' => DocumentType::cases(),
@@ -91,7 +102,8 @@ class CatalogController extends AbstractController
         /** @var User $user */
         $user = $this->getUser();
         $member = $user->getMember() ?? throw $this->createAccessDeniedException('Compte sans profil adhérent.');
-        $site = $this->sites->find($request->request->getInt('pickup_site')) ?? $member->getHomeSite();
+        $pickupId = Param::int($request->request, 'pickup_site', 1);
+        $site = ($pickupId ? $this->sites->find($pickupId) : null) ?? $member->getHomeSite();
 
         try {
             $r = $reservations->reserve($member, $edition, $site);
