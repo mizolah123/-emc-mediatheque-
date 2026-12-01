@@ -73,25 +73,25 @@ class DashboardController extends AbstractDashboardController
         yield MenuItem::linkToRoute('Import Open Library', 'fa fa-cloud-arrow-down', 'admin_isbn_import');
 
         yield MenuItem::section('Circulation');
-        yield MenuItem::linkToCrud('Prêts', 'fa fa-right-left', Loan::class);
-        yield MenuItem::linkToCrud('Réservations', 'fa fa-clock', Reservation::class);
-        yield MenuItem::linkToCrud('Transferts', 'fa fa-truck', Transfer::class);
-        yield MenuItem::linkToCrud('Pénalités', 'fa fa-coins', Penalty::class);
+        yield MenuItem::linkTo(LoanCrudController::class, 'Prêts', 'fa fa-right-left');
+        yield MenuItem::linkTo(ReservationCrudController::class, 'Réservations', 'fa fa-clock');
+        yield MenuItem::linkTo(TransferCrudController::class, 'Transferts', 'fa fa-truck');
+        yield MenuItem::linkTo(PenaltyCrudController::class, 'Pénalités', 'fa fa-coins');
 
         yield MenuItem::section('Catalogue');
-        yield MenuItem::linkToCrud('Œuvres', 'fa fa-book', Work::class);
-        yield MenuItem::linkToCrud('Éditions', 'fa fa-book-open', Edition::class);
-        yield MenuItem::linkToCrud('Exemplaires', 'fa fa-barcode', Copy::class);
-        yield MenuItem::linkToCrud('Contributeurs', 'fa fa-user-pen', Contributor::class);
-        yield MenuItem::linkToCrud('Contributions', 'fa fa-link', Contribution::class);
+        yield MenuItem::linkTo(WorkCrudController::class, 'Œuvres', 'fa fa-book');
+        yield MenuItem::linkTo(EditionCrudController::class, 'Éditions', 'fa fa-book-open');
+        yield MenuItem::linkTo(CopyCrudController::class, 'Exemplaires', 'fa fa-barcode');
+        yield MenuItem::linkTo(ContributorCrudController::class, 'Contributeurs', 'fa fa-user-pen');
+        yield MenuItem::linkTo(ContributionCrudController::class, 'Contributions', 'fa fa-link');
 
         yield MenuItem::section('Adhérents');
-        yield MenuItem::linkToCrud('Adhérents', 'fa fa-id-card', Member::class);
+        yield MenuItem::linkTo(MemberCrudController::class, 'Adhérents', 'fa fa-id-card');
 
         yield MenuItem::section('Administration')->setPermission('ROLE_ADMIN');
-        yield MenuItem::linkToCrud('Formules', 'fa fa-tags', SubscriptionPlan::class)->setPermission('ROLE_ADMIN');
-        yield MenuItem::linkToCrud('Sites', 'fa fa-building', Site::class)->setPermission('ROLE_ADMIN');
-        yield MenuItem::linkToCrud('Comptes', 'fa fa-users-gear', User::class)->setPermission('ROLE_ADMIN');
+        yield MenuItem::linkTo(SubscriptionPlanCrudController::class, 'Formules', 'fa fa-tags')->setPermission('ROLE_ADMIN');
+        yield MenuItem::linkTo(SiteCrudController::class, 'Sites', 'fa fa-building')->setPermission('ROLE_ADMIN');
+        yield MenuItem::linkTo(UserCrudController::class, 'Comptes', 'fa fa-users-gear')->setPermission('ROLE_ADMIN');
 
         yield MenuItem::section();
         yield MenuItem::linkToRoute('Catalogue public', 'fa fa-globe', 'app_home');
